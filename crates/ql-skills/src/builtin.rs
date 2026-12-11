@@ -5,6 +5,7 @@ pub const BUILTIN: &[(&str, &str)] = &[
     ("kisslake-config", include_str!("../builtin/kisslake-config/SKILL.md")),
     ("session-memory", include_str!("../builtin/session-memory/SKILL.md")),
     ("mcp", include_str!("../builtin/mcp/SKILL.md")),
+    ("web-search", include_str!("../builtin/web-search/SKILL.md")),
 ];
 
 #[cfg(test)]

@@ -1,9 +1,11 @@
+mod artifacts;
 mod config;
 mod doctor;
 mod embedcfg;
 mod historycmd;
 mod mcpcmd;
 mod skillcmd;
+mod webcmd;
 
 use clap::{Parser, Subcommand};
 use ql_core::{CoreConfig, tools::ShellKind};
@@ -90,6 +92,11 @@ enum Cmd {
         config: Option<std::path::PathBuf>,
         #[command(subcommand)]
         what: mcpcmd::McpCmd,
+    },
+    /// Web search, page scraping and image search (serper.dev; key in SERPER_API_KEY).
+    Web {
+        #[command(subcommand)]
+        what: webcmd::WebCmd,
     },
     /// Retrieval evaluation: measure skill search quality on a query set.
     Eval {
@@ -191,6 +198,10 @@ async fn real_main() -> anyhow::Result<()> {
             for (name, e) in config::endpoints(&s.cfg) {
                 println!("endpoint: {name:<8} {} (slots {})", e.url, e.slots.unwrap_or(1));
             }
+            println!(
+                "web:      {}",
+                if std::env::var(webcmd::KEY_VAR).is_ok_and(|k| !k.trim().is_empty()) { format!("{} set (kisslake web …)", webcmd::KEY_VAR) } else { format!("{} not set (web search unavailable)", webcmd::KEY_VAR) }
+            );
             if probe {
                 doctor::probe(Arc::new(p), models, 1).await
             } else {
@@ -232,6 +243,7 @@ async fn real_main() -> anyhow::Result<()> {
             historycmd::history(action, &s.cfg, || Ok(Arc::new(s.provider()?) as Arc<dyn Provider>)).await
         }
         Some(Cmd::Learn { action }) => historycmd::learn(action, &s.cfg),
+        Some(Cmd::Web { what }) => webcmd::run(what).await,
         Some(Cmd::Mcp { config, what }) => {
             let code = mcpcmd::run(what, mcpcmd::Opts { config }).await?;
             if code != 0 {

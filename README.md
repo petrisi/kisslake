@@ -30,6 +30,7 @@ Then:
 kisslake models                    # registry, endpoints and roles
 kisslake doctor                    # endpoints and a quick request to the default model
 kisslake skill sync                # skill pack (petrisi/qwenlake-skills)
+kisslake web search "query"        # web search (serper.dev, key in SERPER_API_KEY)
 kisslake                           # start a session in the current folder
 kisslake --mock                    # scripted offline model, no server needed
 ```
