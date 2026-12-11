@@ -436,6 +436,12 @@ impl Agent {
         let _ = self.ev.send(e);
     }
 
+    /// Show an error and keep it in the session log (as a note: never sent to the model).
+    fn error(&mut self, msg: String) {
+        self.record(Entry::Note { text: format!("error: {msg}") });
+        self.emit(Event::Error(msg));
+    }
+
     fn emit_queue(&self) {
         let items = self.queue.iter().map(|(t, im)| if im.is_empty() { t.clone() } else { format!("{t} 📎{}", im.len()) }).collect();
         self.emit(Event::QueueChanged { items, paused: self.queue_paused });
@@ -954,7 +960,7 @@ impl Agent {
                         images: vec![],
                     });
                 } else if steps > max + 3 {
-                    self.emit(Event::Error(format!("step budget exceeded ({max})")));
+                    self.error(format!("step budget exceeded ({max})"));
                     return;
                 }
             }
@@ -965,10 +971,12 @@ impl Agent {
             if let Step::Retry(e) = &step {
                 retries += 1;
                 if retries > 2 {
-                    self.emit(Event::Error(format!("{e} (gave up after 2 retries)")));
+                    self.error(format!("{e} (gave up after 2 retries)"));
                     return;
                 }
-                self.emit(Event::Notice(format!("connection problem: {e} — retrying ({retries}/2)")));
+                let msg = format!("connection problem: {e} — retrying ({retries}/2)");
+                self.record(Entry::Note { text: msg.clone() });
+                self.emit(Event::Notice(msg));
                 let wait = tokio::time::sleep(std::time::Duration::from_secs(2u64.pow(retries)));
                 tokio::pin!(wait);
                 loop {
@@ -1145,7 +1153,7 @@ impl Agent {
             self.emit_context();
         }
         if let Some(e) = failed {
-            self.emit(Event::Error(e.to_string()));
+            self.error(e.to_string());
             return Step::Failed;
         }
         if interrupted {
@@ -1250,7 +1258,7 @@ impl Agent {
         let missing_sections = ["## Goal", "## Next steps"].iter().any(|h| !summary.contains(h));
         if error.is_some() || summary.trim().len() < 200 || missing_sections {
             let why = error.unwrap_or_else(|| "summary was empty or malformed".into());
-            self.emit(Event::Error(format!("compaction failed ({why}); continuing with full context")));
+            self.error(format!("compaction failed ({why}); continuing with full context"));
             self.min_next_compact = before + before / 4;
             return true;
         }
@@ -2032,6 +2040,26 @@ mod tests {
             }
         }
         out
+    }
+
+    #[tokio::test]
+    async fn provider_errors_are_kept_in_the_session_log() {
+        let dir = std::env::temp_dir().join(format!("ql-err-{}", new_id()));
+        let mut c = cfg();
+        c.sessions_dir = Some(dir.clone());
+        let mut h = spawn(Arc::new(MockProvider { delay: Duration::from_millis(1) }), c);
+        h.commands.send(Command::Submit("provider-error".into())).unwrap();
+        let evs = collect_until_idle(&mut h, 1).await;
+        assert!(evs.iter().any(|e| matches!(e, Event::Error(m) if m.contains("Model unloaded"))), "{evs:?}");
+        let path = std::fs::read_dir(&dir).unwrap().next().unwrap().unwrap().path();
+        let entries: Vec<Entry> = std::fs::read_to_string(&path).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+        let n = entries.len();
+        assert!(matches!(&entries[n - 2], Entry::Assistant { interrupted: true, .. }));
+        assert!(matches!(&entries[n - 1], Entry::Note { text } if text.starts_with("error: ") && text.contains("Model unloaded")));
+        // Notes never reach the model.
+        assert!(!log::project(&entries, "sys").iter().any(|m| m.content.contains("Model unloaded")));
+        h.commands.send(Command::Shutdown).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test]

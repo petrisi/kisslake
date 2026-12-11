@@ -53,6 +53,13 @@ impl Provider for MockProvider {
                 let _ = tx.send(Ok(StreamEvent::Usage(Usage { prompt_tokens: 5000, completion_tokens: 300, cached_tokens: 0, reasoning_tokens: 0 }))).await;
                 return;
             }
+            // "provider-error": partial reply, then a server error mid-stream (a model unloaded
+            // by another client).
+            if last_user.contains("provider-error") {
+                let _ = tx.send(Ok(StreamEvent::ReasoningDelta("thinking".into()))).await;
+                let _ = tx.send(Err(ProviderError::Protocol(r#"{"message":"Model unloaded by user or API request."}"#.into()))).await;
+                return;
+            }
             // "delegate …": fan out two parallel agent calls (tests the agent tool offline).
             if matches!(&last, Some(m) if m.role == Role::User) && last_user.contains("delegate") {
                 for (i, who) in ["alpha", "beta"].iter().enumerate() {
