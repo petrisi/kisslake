@@ -51,7 +51,7 @@ fn alive(pid: u32) -> bool {
 #[tokio::test]
 async fn stdio_tools_calls_errors_and_minimal_env() {
     assert!(fixture_exe().is_file(), "fixture not built at {}", fixture_exe().display());
-    unsafe { std::env::set_var("QWENLAKE_API_KEY", "must-not-leak") };
+    unsafe { std::env::set_var("KISSLAKE_API_KEY", "must-not-leak") };
     let c = connect(&stdio(&[("FIXTURE_CONFIGURED", "yes")]), Timeouts::default()).await.unwrap();
     let tools = c.tools().await.unwrap();
     assert_eq!(tools.len(), 10, "{tools:?}");
@@ -60,7 +60,7 @@ async fn stdio_tools_calls_errors_and_minimal_env() {
     assert_eq!(text_of(&c.call("add", args(serde_json::json!({"a": 2, "b": 40})), None).await.unwrap()), "42");
     let fail = c.call("fail", Default::default(), None).await.unwrap();
     assert_eq!(fail["isError"], true, "{fail}");
-    assert_eq!(text_of(&c.call("env", args(serde_json::json!({"name": "QWENLAKE_API_KEY"})), None).await.unwrap()), "(unset)");
+    assert_eq!(text_of(&c.call("env", args(serde_json::json!({"name": "KISSLAKE_API_KEY"})), None).await.unwrap()), "(unset)");
     assert_eq!(text_of(&c.call("env", args(serde_json::json!({"name": "FIXTURE_CONFIGURED"})), None).await.unwrap()), "yes");
     assert_ne!(text_of(&c.call("env", args(serde_json::json!({"name": "PATH"})), None).await.unwrap()), "(unset)");
     c.close().await;
@@ -137,8 +137,8 @@ async fn server_log_goes_to_a_file_and_its_tail_into_errors() {
 #[test]
 fn log_files_are_new_files_in_a_private_folder() {
     // outside a session: per-user folder, not the shared temp folder
-    unsafe { std::env::remove_var("QWENLAKE_ARTIFACTS") };
+    unsafe { std::env::remove_var("KISSLAKE_ARTIFACTS") };
     let d = ql_mcp::client::default_log_dir();
     assert_ne!(d, std::env::temp_dir());
-    assert!(d.ends_with(std::path::Path::new("qwenlake").join("artifacts").join("mcp")), "{}", d.display());
+    assert!(d.ends_with(std::path::Path::new("kisslake").join("artifacts").join("mcp")), "{}", d.display());
 }

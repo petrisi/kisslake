@@ -2,7 +2,7 @@
 //!
 //! Short or generic messages ("apply it", "commit and push", "run security upgrades") score
 //! 0.72-0.79 cosine similarity against broad skill descriptions, as high as some real matches. So
-//! a score threshold alone cannot separate them (eval: `qwenlake eval hints`). Rules:
+//! a score threshold alone cannot separate them (eval: `kisslake eval hints`). Rules:
 //! 1. A skill named in the message is always suggested.
 //! 2. Messages with fewer than `min_words` content words get no score-based hint.
 //! 3. With embeddings, the best skill must beat the best of a set of *generic task* sentences

@@ -15,7 +15,7 @@ pub type Result<T> = std::result::Result<T, String>;
 
 fn env() -> Result<&'static ort::environment::Environment> {
     static ENV: OnceLock<std::result::Result<ort::environment::Environment, String>> = OnceLock::new();
-    ENV.get_or_init(|| ort::init().with_name("qwenlake").build().map_err(|e| e.to_string())).as_ref().map_err(|e| e.clone())
+    ENV.get_or_init(|| ort::init().with_name("kisslake").build().map_err(|e| e.to_string())).as_ref().map_err(|e| e.clone())
 }
 
 fn threads() -> usize {
@@ -228,7 +228,7 @@ mod tests {
         }
     }
 
-    /// Needs the models installed (`qwenlake models install`); skipped otherwise.
+    /// Needs the models installed (`kisslake models install`); skipped otherwise.
     #[test]
     fn models_rank_relevant_text_higher() {
         let (e, r) = (models::GRANITE, models::reranker());

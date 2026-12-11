@@ -32,11 +32,11 @@ jobs:
       - run: cargo build --release --locked ${{ matrix.flags }}
       - name: Package
         run: |
-          name="qwenlake-${GITHUB_REF_NAME}-x86_64-linux${{ matrix.variant }}"
+          name="kisslake-${GITHUB_REF_NAME}-x86_64-linux${{ matrix.variant }}"
           mkdir -p "dist/$name"
-          cp target/release/qwenlake README.md "dist/$name/"
+          cp target/release/kisslake README.md "dist/$name/"
           [ -f LICENSE ] && cp LICENSE "dist/$name/"
-          ./target/release/qwenlake --version | tee "dist/$name/VERSION"
+          ./target/release/kisslake --version | tee "dist/$name/VERSION"
           tar -C dist -czf "dist/$name.tar.gz" "$name"
           (cd dist && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
       - uses: actions/upload-artifact@v4
@@ -45,7 +45,7 @@ jobs:
           path: dist/*.tar.gz*
 
   windows:
-    # Zip with qwenlake.exe, DirectML.dll and the VC++ runtime DLLs (see the script).
+    # Zip with kisslake.exe, DirectML.dll and the VC++ runtime DLLs (see the script).
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4

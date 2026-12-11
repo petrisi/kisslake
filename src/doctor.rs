@@ -1,4 +1,4 @@
-//! `qwenlake doctor [--probe]`: connectivity check and per-model capability probes.
+//! `kisslake doctor [--probe]`: connectivity check and per-model capability probes.
 
 use futures::StreamExt;
 use ql_provider::models::{self, Thinking};
@@ -203,7 +203,7 @@ pub async fn probe(p: Arc<dyn Provider>, only: Option<Vec<String>>, concurrency:
             r.errors.join(" | ")
         );
     }
-    if let Some(dir) = dirs::data_local_dir().map(|d| d.join("qwenlake")) {
+    if let Some(dir) = dirs::data_local_dir().map(|d| d.join("kisslake")) {
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join(format!("probe-{}.json", chrono::Utc::now().format("%Y%m%d-%H%M%S")));
         if std::fs::write(&path, serde_json::to_string_pretty(&results)?).is_ok() {

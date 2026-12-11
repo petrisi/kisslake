@@ -131,7 +131,7 @@ pub fn prepare(messages: &mut Vec<ql_provider::Message>, vision: bool, tool_imag
 }
 
 /// Fallback for models without images in tool results: after each run of tool messages, one
-/// user-role notice carries that run's images (labelled as qwenlake's, never the user's).
+/// user-role notice carries that run's images (labelled as kisslake's, never the user's).
 pub(crate) fn move_tool_images(messages: &mut Vec<ql_provider::Message>) {
     use ql_provider::Role;
     let mut out = Vec::with_capacity(messages.len());
@@ -225,7 +225,7 @@ mod tests {
         let n = clean_name(&long);
         assert_eq!(n, format!("{}.png", "x".repeat(NAME_MAX)));
         // a copy's path inside a typical Windows artifacts folder stays far below 260 characters
-        let win = format!(r"C:\Users\someone-with-a-long-name\AppData\Local\qwenlake\artifacts\20261209-083820-b01ba1efb4ca\images\{}-{n}", "0".repeat(HASH_LEN));
+        let win = format!(r"C:\Users\someone-with-a-long-name\AppData\Local\kisslake\artifacts\20261209-083820-b01ba1efb4ca\images\{}-{n}", "0".repeat(HASH_LEN));
         assert!(win.len() < 200, "{}", win.len());
         assert!(is_copy(&format!("/x/images/{}-a.png", "0123456789abcdef")));
         assert!(is_copy(&format!(r"C:\x\images\{}-a.png", "0123456789abcdef")) == cfg!(windows));

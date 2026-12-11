@@ -2,7 +2,7 @@
 //!   fixture stdio            serve on stdin/stdout
 //!   fixture http             serve Streamable HTTP on 127.0.0.1:<random>/mcp, print "LISTENING <url>"
 //!   fixture hold <mcp.json> <trust.json> <server>
-//!                            hold <server> in a session pool (as a qwenlake session does), print
+//!                            hold <server> in a session pool (as a kisslake session does), print
 //!                            "SERVER <pid>" and "CHILD <pid>", then wait to be killed
 //! Tools: echo, add, slow, big, env, spawn_child, fail, mutable (description from FIXTURE_DESC),
 //! counter (state kept in the process), pid.
@@ -27,7 +27,7 @@ fn text(s: impl Into<String>) -> CallToolResult {
 
 impl ServerHandler for Fixture {
     fn get_info(&self) -> ServerConfig {
-        ServerConfig::new(ServerCapabilities::builder().enable_tools().build()).with_instructions("qwenlake test fixture")
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build()).with_instructions("kisslake test fixture")
     }
 
     async fn list_tools(&self, _r: Option<PaginatedRequestParams>, _c: RequestContext<RoleServer>) -> Result<ListToolsResult, McpError> {

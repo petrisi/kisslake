@@ -1,7 +1,7 @@
-//! Servers the qwenlake session holds (`"lifetime": "session"` in mcp.json): started on first
+//! Servers the kisslake session holds (`"lifetime": "session"` in mcp.json): started on first
 //! approved use, kept connected for the whole session (so a stateful server — a CAD model, a
-//! REPL — keeps its state between `qwenlake mcp` calls), and stopped when the session ends.
-//! One pool per session, shared with its subagents. `qwenlake mcp` reaches it through the
+//! REPL — keeps its state between `kisslake mcp` calls), and stopped when the session ends.
+//! One pool per session, shared with its subagents. `kisslake mcp` reaches it through the
 //! approval channel; the gate runs here, not in the requesting process.
 
 use crate::approval::OpReply;
@@ -137,7 +137,7 @@ impl Pool {
             // 42 s on a cold Windows start (antivirus scanning a new environment).
             t.connect = SESSION_CONNECT_TIMEOUT;
             let conn = client::connect_with_log_dir(&s, t, &self.log_dir).await?;
-            self.note(&mut notes, format!("started MCP server '{}' for this session ({}); it keeps its state until the session ends or `qwenlake mcp stop {}`", s.name, s.describe(), s.name));
+            self.note(&mut notes, format!("started MCP server '{}' for this session ({}); it keeps its state until the session ends or `kisslake mcp stop {}`", s.name, s.describe(), s.name));
             *guard = Some(Held { identity: s.identity.clone(), conn });
         }
         let held = guard.as_ref().expect("connected above");

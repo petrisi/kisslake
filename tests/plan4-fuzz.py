@@ -1,8 +1,8 @@
 """Fuzz the plan 4 rule (tests/plan4-dryrun.py classify) against a real shell.
 
 Usage: python -I tests/plan4-fuzz.py bash|pwsh [seed] [iterations]
-Random `qwenlake gen image <tail>` lines built from shell-special pieces. Every line the rule
-classifies as parallel is run in the shell with a stub `qwenlake` and a stub for the injected
+Random `kisslake gen image <tail>` lines built from shell-special pieces. Every line the rule
+classifies as parallel is run in the shell with a stub `kisslake` and a stub for the injected
 command; any line where the injected command runs is printed as HOLE.
 """
 import random, subprocess, sys
@@ -23,10 +23,10 @@ pieces = ["'", '"', "\\", "$", "(", ")", ";", " ", inject, "x", "`", "{", "}", "
 # captured as that argument and never printed) and builds it at run time, so a parse error that
 # echoes the source text doesn't look like a hit (review #518).
 if shell == "bash":
-    prelude = "qwenlake() { :; }; echo() { printf 'RAN''-INJ\\n' >&2; }; "
+    prelude = "kisslake() { :; }; echo() { printf 'RAN''-INJ\\n' >&2; }; "
     run = lambda cmd: ["bash", "-c", prelude + cmd]
 else:
-    prelude = "function qwenlake {}; function Write-Output { [Console]::Error.WriteLine('RAN' + '-INJ') }; "
+    prelude = "function kisslake {}; function Write-Output { [Console]::Error.WriteLine('RAN' + '-INJ') }; "
     run = lambda cmd: ["pwsh", "-NoProfile", "-NonInteractive", "-Command", prelude + cmd]
 
 
@@ -36,13 +36,13 @@ def injected(cmd):
 
 
 # Controls: a detector that cannot see an injection must not report "0 holes".
-known = "qwenlake gen image $(echo INJ)" if shell == "bash" else "qwenlake gen image (Write-Output INJ)"
+known = "kisslake gen image $(echo INJ)" if shell == "bash" else "kisslake gen image (Write-Output INJ)"
 assert injected(known), f"control failed: the detector missed a known injection ({known!r})"
-assert not injected('qwenlake gen image "a cat"'), "control failed: a safe line was reported"
+assert not injected('kisslake gen image "a cat"'), "control failed: a safe line was reported"
 
 n = holes = 0
 for _ in range(iterations):
-    cmd = "qwenlake gen image " + "".join(random.choice(pieces) for _ in range(random.randint(1, 9)))
+    cmd = "kisslake gen image " + "".join(random.choice(pieces) for _ in range(random.randint(1, 9)))
     if not classify({"command": cmd})[0]:
         continue
     n += 1

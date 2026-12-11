@@ -1,9 +1,9 @@
-"""Dry-run of plan 4's gen-detection rule against existing qwenlake session logs.
+"""Dry-run of plan 4's gen-detection rule against existing kisslake session logs.
 
 Usage: python -I 2026-12-09-plan4-dryrun.py <sessions_dir>
 Rule: a shell call is parallel-safe iff
   - not background
-  - the whole line is exactly one `qwenlake[.exe] gen image|video ...` command
+  - the whole line is exactly one `kisslake[.exe] gen image|video ...` command
   - no |, &, ;, <, >, backtick, ( ) { }, $( , newline or typographic quote outside quotes
   - inside double quotes: no $, backtick, \" or curly double quote; inside single quotes: no curly single quote
 """
@@ -64,7 +64,7 @@ def classify(args):
     toks, why = tokenize(cmd.strip())
     if toks is None:
         return False, why
-    if len(toks) >= 3 and re.fullmatch(r"(?i)(.*[\\/])?qwenlake(\.exe)?", toks[0]) and toks[1] == "gen" and toks[2] in ("image", "video"):
+    if len(toks) >= 3 and re.fullmatch(r"(?i)(.*[\\/])?kisslake(\.exe)?", toks[0]) and toks[1] == "gen" and toks[2] in ("image", "video"):
         if toks[2] == "video" and "--detach" in toks:
             return True, "gen video --detach (quick)"
         return True, "gen " + toks[2]
@@ -97,7 +97,7 @@ def main(d):
                     continue
                 tot["shell"] += 1
                 cmd = a.get("command", "")
-                is_gen = bool(re.search(r"qwenlake(\.exe)?\s+gen\s+(image|video)", cmd))
+                is_gen = bool(re.search(r"kisslake(\.exe)?\s+gen\s+(image|video)", cmd))
                 par, why = classify(a)
                 tot["gen_mentions"] += is_gen
                 tot["parallel"] += par
@@ -118,7 +118,7 @@ def main(d):
                         batches.append((f.name, run))
                     run = 0
     print(f"sessions: {len(files)}")
-    print(f"shell calls: {tot['shell']}, mentioning `qwenlake gen image|video`: {tot['gen_mentions']}, classified parallel: {tot['parallel']}")
+    print(f"shell calls: {tot['shell']}, mentioning `kisslake gen image|video`: {tot['gen_mentions']}, classified parallel: {tot['parallel']}")
     print(f"\nFALSE NEGATIVES (gen mentioned but sequential): {len(fn)}")
     for s, why, c in fn:
         print(f"  [{s[:22]}] {why}: {c!r}")

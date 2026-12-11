@@ -55,7 +55,7 @@ pub fn kill_group(pgid: i32) {
 }
 
 /// Environment variables a stdio server may inherit: enough to find programs and per-user
-/// folders (uv/npx need them), nothing else (qwenlake's API keys stay out).
+/// folders (uv/npx need them), nothing else (kisslake's API keys stay out).
 const KEEP_ENV: &[&str] = &[
     "PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE", "HOMEDRIVE",
     "HOMEPATH", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "USERNAME", "USER", "LOGNAME", "LANG",
@@ -87,9 +87,9 @@ fn hint(server: &Server) -> String {
 /// Where server logs go: the session's artifacts folder, or (outside a session) a per-user
 /// folder, never the shared temp folder.
 pub fn default_log_dir() -> std::path::PathBuf {
-    match std::env::var_os("QWENLAKE_ARTIFACTS") {
+    match std::env::var_os("KISSLAKE_ARTIFACTS") {
         Some(d) => std::path::PathBuf::from(d),
-        None => dirs::data_local_dir().unwrap_or_else(std::env::temp_dir).join("qwenlake").join("artifacts").join("mcp"),
+        None => dirs::data_local_dir().unwrap_or_else(std::env::temp_dir).join("kisslake").join("artifacts").join("mcp"),
     }
 }
 
@@ -154,9 +154,9 @@ pub async fn connect_with_log_dir(server: &Server, t: Timeouts, log_dir: &std::p
                 }
                 #[cfg(unix)]
                 wrap.wrap(process_wrap::tokio::ProcessGroup::leader());
-                // If qwenlake dies without cleaning up (killed, crashed), the kernel sends the
+                // If kisslake dies without cleaning up (killed, crashed), the kernel sends the
                 // server SIGTERM (it is started from a runtime worker thread, which lives as long as
-                // qwenlake's runtime). Its own children see their stdin close, as on other Unixes;
+                // kisslake's runtime). Its own children see their stdin close, as on other Unixes;
                 // on Windows the job object (kill on close) ends them all.
                 #[cfg(target_os = "linux")]
                 wrap.wrap(process_wrap::tokio::PropagateThreadDeath::default());

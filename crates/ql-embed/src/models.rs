@@ -106,10 +106,10 @@ pub fn reranker() -> ModelSpec {
 }
 
 pub fn models_dir() -> PathBuf {
-    if let Some(d) = std::env::var_os("QWENLAKE_MODELS_DIR") {
+    if let Some(d) = std::env::var_os("KISSLAKE_MODELS_DIR") {
         return PathBuf::from(d);
     }
-    dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(".")).join("qwenlake").join("models")
+    dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(".")).join("kisslake").join("models")
 }
 
 impl ModelSpec {
@@ -145,7 +145,7 @@ fn sha256_file(p: &Path) -> std::io::Result<String> {
 pub fn ensure(spec: &ModelSpec, mut progress: impl FnMut(&str, u64, u64)) -> Result<PathBuf, String> {
     let dir = spec.dir();
     let client = reqwest::blocking::Client::builder()
-        .user_agent(concat!("qwenlake/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("kisslake/", env!("CARGO_PKG_VERSION")))
         .timeout(None)
         .build()
         .map_err(|e| e.to_string())?;
@@ -183,7 +183,7 @@ pub fn ensure(spec: &ModelSpec, mut progress: impl FnMut(&str, u64, u64)) -> Res
     Ok(dir)
 }
 
-/// Re-hash installed files (for `qwenlake models verify`-style checks).
+/// Re-hash installed files (for `kisslake models verify`-style checks).
 pub fn verify(spec: &ModelSpec) -> Vec<String> {
     let d = spec.dir();
     spec.files

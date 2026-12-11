@@ -26,7 +26,7 @@ pub fn key(model: &str, text: &str) -> u64 {
 
 impl EmbeddingCache {
     pub fn open(model: &str, dim: usize) -> Self {
-        let dir = dirs::cache_dir().unwrap_or_else(|| PathBuf::from(".")).join("qwenlake").join("embeddings");
+        let dir = dirs::cache_dir().unwrap_or_else(|| PathBuf::from(".")).join("kisslake").join("embeddings");
         let path = dir.join(format!("{model}-{dim}.bin"));
         let mut map = HashMap::new();
         if let Ok(mut f) = std::fs::File::open(&path) {

@@ -16,14 +16,14 @@ pub struct EmbedConfig {
     pub history_hint_similarity: f32,
 }
 
-/// Fusion weight of the keyword ranking relative to the dense ranking (chosen by `qwenlake eval`).
+/// Fusion weight of the keyword ranking relative to the dense ranking (chosen by `kisslake eval`).
 pub const KEYWORD_WEIGHT: f32 = 0.5;
 
 pub fn load(cfg: &EmbedConfig, mut notice: impl FnMut(String)) -> Result<Arc<Embedder>, String> {
     let spec = models::embedder_by_name(&cfg.model).ok_or_else(|| format!("unknown embedder {}", cfg.model))?;
     if !spec.is_installed() {
         if !cfg.download {
-            return Err(format!("embedding model {} not installed (qwenlake models install)", spec.name));
+            return Err(format!("embedding model {} not installed (kisslake models install)", spec.name));
         }
         notice(format!("downloading embedding model {} ({} MB, {}) — search uses keywords until it is ready", spec.repo, spec.total_size() / 1_000_000, spec.license));
         models::ensure(&spec, |_, _, _| {})?;

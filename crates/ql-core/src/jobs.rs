@@ -1,5 +1,5 @@
 //! Background jobs: shell commands the agent starts with `background: true` (long builds,
-//! servers, `qwenlake gen video …`). Output goes to a log file; when a job ends, a message is
+//! servers, `kisslake gen video …`). Output goes to a log file; when a job ends, a message is
 //! delivered to the agent at the next step boundary (or starts a turn when idle).
 
 use crate::tools;

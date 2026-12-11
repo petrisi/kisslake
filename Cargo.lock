@@ -1961,6 +1961,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "kisslake"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "chrono",
+ "clap",
+ "dirs",
+ "futures",
+ "image",
+ "ql-core",
+ "ql-embed",
+ "ql-mcp",
+ "ql-memory",
+ "ql-provider",
+ "ql-search",
+ "ql-skills",
+ "ql-tui",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "toml",
+]
+
+[[package]]
 name = "lab"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2908,7 +2935,7 @@ checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
 
 [[package]]
 name = "ql-core"
-version = "0.1.5"
+version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -2934,7 +2961,7 @@ dependencies = [
 
 [[package]]
 name = "ql-embed"
-version = "0.1.5"
+version = "0.1.0"
 dependencies = [
  "anyhow",
  "dirs",
@@ -2949,7 +2976,7 @@ dependencies = [
 
 [[package]]
 name = "ql-mcp"
-version = "0.1.5"
+version = "0.1.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -2970,7 +2997,7 @@ dependencies = [
 
 [[package]]
 name = "ql-memory"
-version = "0.1.5"
+version = "0.1.0"
 dependencies = [
  "chrono",
  "dirs",
@@ -2983,7 +3010,7 @@ dependencies = [
 
 [[package]]
 name = "ql-provider"
-version = "0.1.5"
+version = "0.1.0"
 dependencies = [
  "bytes",
  "futures",
@@ -2998,7 +3025,7 @@ dependencies = [
 
 [[package]]
 name = "ql-search"
-version = "0.1.5"
+version = "0.1.0"
 dependencies = [
  "serde",
  "tantivy",
@@ -3006,7 +3033,7 @@ dependencies = [
 
 [[package]]
 name = "ql-skills"
-version = "0.1.5"
+version = "0.1.0"
 dependencies = [
  "ql-search",
  "serde",
@@ -3016,7 +3043,7 @@ dependencies = [
 
 [[package]]
 name = "ql-tui"
-version = "0.1.5"
+version = "0.1.0"
 dependencies = [
  "anyhow",
  "arboard",
@@ -3133,33 +3160,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
 dependencies = [
  "proc-macro2",
-]
-
-[[package]]
-name = "qwenlake"
-version = "0.1.5"
-dependencies = [
- "anyhow",
- "base64 0.23.1",
- "chrono",
- "clap",
- "dirs",
- "futures",
- "image",
- "ql-core",
- "ql-embed",
- "ql-mcp",
- "ql-memory",
- "ql-provider",
- "ql-search",
- "ql-skills",
- "ql-tui",
- "reqwest",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "toml",
 ]
 
 [[package]]

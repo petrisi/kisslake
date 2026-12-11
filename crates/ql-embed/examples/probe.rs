@@ -4,7 +4,7 @@ use std::time::Instant;
 
 fn main() -> anyhow::Result<()> {
     let env = ort::init().with_name("probe").build()?;
-    let m = dirs::data_local_dir().unwrap().join("qwenlake/models");
+    let m = dirs::data_local_dir().unwrap().join("kisslake/models");
     for (dir, file) in [
         ("cross-encoder__ettin-reranker-68m-v1", "onnx/model_quint8_avx2.onnx"),
         ("onnx-community__granite-embedding-english-r2-ONNX", "onnx/model_quantized.onnx"),

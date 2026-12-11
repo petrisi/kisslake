@@ -8,7 +8,7 @@ metadata:
 
 # Session memory
 
-qwenlake keeps three kinds of memory, all searchable with one command:
+kisslake keeps three kinds of memory, all searchable with one command:
 
 - **Learnings**: durable facts, one per entry (e.g. "nas01 runs Debian 12; NFS exports are in
   `/etc/exports.d`"). Most valuable; always check them first.
@@ -19,10 +19,10 @@ qwenlake keeps three kinds of memory, all searchable with one command:
 ## Recall before you research
 
 ```sh
-qwenlake history search "<the problem in plain words, plus key names>"
-qwenlake history search --here "<query>"        # current project only
-qwenlake history show <session-id>             # digest of a past session
-qwenlake history show <session-id> --full      # condensed transcript
+kisslake history search "<the problem in plain words, plus key names>"
+kisslake history search --here "<query>"        # current project only
+kisslake history show <session-id>             # digest of a past session
+kisslake history show <session-id> --full      # condensed transcript
 ```
 
 Search when you start a non-trivial task, when an error or system looks familiar, and before
@@ -33,7 +33,7 @@ Treat memory as a strong lead, not ground truth: verify facts that could have ch
 ## Record what future sessions should know
 
 ```sh
-qwenlake learn add "<one fact, 1-3 sentences>" --subject <host-or-tool>,<topic> [--host <host>] [--scope project]
+kisslake learn add "<one fact, 1-3 sentences>" --subject <host-or-tool>,<topic> [--host <host>] [--scope project]
 ```
 
 Record a learning when you discover something durable and non-obvious:
@@ -49,9 +49,9 @@ Rules:
 - `--host <name>` when the fact is about a specific machine (scope becomes `host`);
   `--scope project` when it only applies to the current project.
 - If `learn add` reports a similar learning, update it instead:
-  `qwenlake learn add "<corrected fact>" --subject ... --update <id>`.
-- When you confirm an existing learning still holds: `qwenlake learn verify <id>`.
-  Remove wrong ones: `qwenlake learn rm <id>`.
+  `kisslake learn add "<corrected fact>" --subject ... --update <id>`.
+- When you confirm an existing learning still holds: `kisslake learn verify <id>`.
+  Remove wrong ones: `kisslake learn rm <id>`.
 - Never record secrets, passwords, tokens or private keys.
 
 Digests are written automatically; you do not need to summarize the session yourself.

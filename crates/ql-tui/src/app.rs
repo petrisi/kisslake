@@ -157,7 +157,7 @@ impl App {
         Self {
             cmd,
             items: vec![Item::Notice(format!(
-                "Welcome to qwenlake. Enter sends · {NEWLINE_KEYS} newline · Esc cancels · \
+                "Welcome to kisslake. Enter sends · {NEWLINE_KEYS} newline · Esc cancels · \
                  type while the agent works to queue messages · !cmd runs a shell command · Alt+↑/↓ browse tool calls · \
                  F2 side pane · /compact · /help"
             ))],
@@ -893,7 +893,7 @@ impl App {
         let img = arboard::Clipboard::new().and_then(|mut c| c.get_image());
         match img {
             Ok(img) => {
-                let dir = dirs::data_local_dir().unwrap_or_else(|| ".".into()).join("qwenlake").join("artifacts").join(if self.session.is_empty() { "cli" } else { &self.session });
+                let dir = dirs::data_local_dir().unwrap_or_else(|| ".".into()).join("kisslake").join("artifacts").join(if self.session.is_empty() { "cli" } else { &self.session });
                 let path = dir.join(format!("paste-{}.png", chrono::Local::now().format("%Y%m%d-%H%M%S")));
                 let saved = std::fs::create_dir_all(&dir).map_err(|e| e.to_string()).and_then(|_| {
                     image::RgbaImage::from_raw(img.width as u32, img.height as u32, img.bytes.into_owned()).ok_or("bad clipboard image".to_string())?.save(&path).map_err(|e| e.to_string())
@@ -1774,14 +1774,14 @@ mod tests {
         let mut term = Terminal::new(TestBackend::new(110, 30)).unwrap();
         app.on_core(Event::UserMessage { text: "rename the greeting".into(), source: UserSource::Typed, images: vec![] });
         app.on_core(Event::ToolStarted { call_id: "c1".into(), name: "edit".into(), arguments: r#"{"path":"src/hello.rs"}"#.into() });
-        let (diff, _) = ql_core::fileops::unified_diff("src/hello.rs", "fn main() {\n    println!(\"hello world\");\n}\n", "fn main() {\n    println!(\"hello qwenlake\");\n}\n");
+        let (diff, _) = ql_core::fileops::unified_diff("src/hello.rs", "fn main() {\n    println!(\"hello world\");\n}\n", "fn main() {\n    println!(\"hello kisslake\");\n}\n");
         app.on_core(Event::ToolFinished { call_id: "c1".into(), is_error: false, output: "Edited src/hello.rs: 1 replacement (+1 −1)".into(), diff: Some(diff) });
-        app.on_core(Event::TextDelta("## Done\n\nChanged **one** line in `src/hello.rs`:\n\n- greeting now says *qwenlake*\n- nothing else touched\n\n| file | change |\n|---|---|\n| src/hello.rs | +1 −1 |\n".into()));
+        app.on_core(Event::TextDelta("## Done\n\nChanged **one** line in `src/hello.rs`:\n\n- greeting now says *kisslake*\n- nothing else touched\n\n| file | change |\n|---|---|\n| src/hello.rs | +1 −1 |\n".into()));
         term.draw(|f| app.draw(f)).unwrap();
         let s = screen(&term);
         if let Ok(p) = std::env::var("QL_DUMP_SCREEN2") { std::fs::write(p, &s).unwrap(); }
-        assert!(s.contains("+    println!(\"hello qwenlake\");"));
-        assert!(s.contains("• greeting now says qwenlake"));
+        assert!(s.contains("+    println!(\"hello kisslake\");"));
+        assert!(s.contains("• greeting now says kisslake"));
         assert!(s.contains("Edited src/hello.rs"));
     }
 
@@ -1853,7 +1853,7 @@ mod tests {
         let mut app = App::new(tx, "qwen4-max".into(), "mock".into());
         app.picker = Some(ratatui_image::picker::Picker::halfblocks());
         let mut term = Terminal::new(TestBackend::new(110, 40)).unwrap();
-        app.on_core(Event::ToolStarted { call_id: "g1".into(), name: "shell".into(), arguments: r#"{"command":"qwenlake gen image \"red square\""}"#.into() });
+        app.on_core(Event::ToolStarted { call_id: "g1".into(), name: "shell".into(), arguments: r#"{"command":"kisslake gen image \"red square\""}"#.into() });
         app.on_core(Event::ToolFinished { call_id: "g1".into(), is_error: false, output: format!("[artifact] {}\n1 image(s)\n[exit code: 0]", img.display()), diff: None });
         term.draw(|f| app.draw(f)).unwrap();
         let sc = screen(&term);

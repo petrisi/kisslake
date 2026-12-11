@@ -1,25 +1,25 @@
 ---
 name: skill-authoring
-description: Create, edit, validate, organize and publish qwenlake skills (Agent Skills SKILL.md format). Use when the user asks to write a new skill, turn a solved task or learnings into a reusable skill, improve or fix an existing skill, or publish skills to the skills repository.
+description: Create, edit, validate, organize and publish kisslake skills (Agent Skills SKILL.md format). Use when the user asks to write a new skill, turn a solved task or learnings into a reusable skill, improve or fix an existing skill, or publish skills to the skills repository.
 metadata:
   tags: skills, skill.md, agentskills, authoring, publish, library
   pinned: "true"
 ---
 
-# Writing qwenlake skills
+# Writing kisslake skills
 
 Skills follow the open Agent Skills format (agentskills.io). A skill is a folder whose name equals
 the skill name, containing `SKILL.md` and optional `scripts/`, `references/`, `assets/`.
 
 ## Where skills live
 
-Run `qwenlake skill paths` to see the library locations, highest precedence last:
+Run `kisslake skill paths` to see the library locations, highest precedence last:
 
-- built-in (inside the binary, read-only; copy with `qwenlake skill eject <name>` to customize)
-- packs: shared skill repositories synced with `qwenlake skill sync` (default: the public
+- built-in (inside the binary, read-only; copy with `kisslake skill eject <name>` to customize)
+- packs: shared skill repositories synced with `kisslake skill sync` (default: the public
   `qwenlake-skills` pack; config `skill_packs`)
 - user library: personal skills, usually a git repository
-- project: `.qwenlake/skills/` in the current project (project-specific procedures)
+- project: `.kisslake/skills/` in the current project (project-specific procedures)
 
 A skill with the same name in a higher layer replaces the lower one.
 
@@ -39,13 +39,13 @@ metadata:
 ...
 ```
 
-Rules (validated by `qwenlake skill validate <dir>`):
+Rules (validated by `kisslake skill validate <dir>`):
 
 - `name`: 1-64 chars, lowercase letters, digits, hyphens; no leading/trailing or double hyphen;
   must equal the folder name.
 - `description`: 1-1024 chars. Say **what** the skill does and **when** to use it, with the words
   a user or agent would search for. This is what search and the agent see first.
-- `metadata`: string values only (quote numbers: `version: "1.0"`). qwenlake reads:
+- `metadata`: string values only (quote numbers: `version: "1.0"`). kisslake reads:
   - `tags`: comma-separated search keywords; `pinned: "true"`: always listed to the agent.
   - `platforms`: OSes the skill supports (`linux, windows`); hidden elsewhere. Omit for all.
   - `requires-bins`: executables needed, comma-separated; `a|b` = either (`magick|convert`).
@@ -60,7 +60,7 @@ Rules (validated by `qwenlake skill validate <dir>`):
 ## OS differences
 
 For topics that differ per OS, keep concepts, procedure and safety in SKILL.md and put the
-OS-specific commands in `platform/linux.md` and `platform/windows.md`. qwenlake appends the
+OS-specific commands in `platform/linux.md` and `platform/windows.md`. kisslake appends the
 current OS's file to the skill when it is loaded and searched; the other file is never shown.
 Start each platform file with `##` headings (they become sections). Topics that exist on one OS
 only (WSL, the Windows registry) are separate skills with `platforms: windows` (or `linux`).
@@ -90,8 +90,8 @@ service-management/
 2. Write the description first (what + when + keywords).
 3. Distill the steps that worked; drop the exploration.
 4. Save to the user library (or project layer if project-specific), then validate:
-   `qwenlake skill validate <path-to-skill-folder>`
-5. Check it is found: `qwenlake skill search "<how a user would phrase the need>"`.
+   `kisslake skill validate <path-to-skill-folder>`
+5. Check it is found: `kisslake skill search "<how a user would phrase the need>"`.
 
 ## Publishing
 

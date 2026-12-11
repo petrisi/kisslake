@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Layer {
     Builtin,
-    /// Skill packs synced from git (`qwenlake skill sync`).
+    /// Skill packs synced from git (`kisslake skill sync`).
     Pack,
     User,
     Project,
@@ -600,7 +600,7 @@ mod tests {
         let other = if this == "windows" { "linux" } else { "windows" };
         mk(
             "shots",
-            &format!("  platforms: linux, windows\n  requires-bins: sh|cmd, qwenlake-test-missing-tool\n  requires-env: QL_TEST_MISSING_ENV_VAR\n  verified-{this}: no\n"),
+            &format!("  platforms: linux, windows\n  requires-bins: sh|cmd, kisslake-test-missing-tool\n  requires-env: QL_TEST_MISSING_ENV_VAR\n  verified-{this}: no\n"),
             &[(&format!("platform/{this}.md"), "## On this OS\nUse native-tool-here."), (&format!("platform/{other}.md"), "## Other\nOTHER-OS-ONLY-COMMAND")],
         );
         mk("elsewhere", &format!("  platforms: {other}\n"), &[(&format!("platform/{other}.md"), "x")]);
@@ -609,7 +609,7 @@ mod tests {
         let s = lib.get("shots").unwrap();
         assert!(s.body.contains("native-tool-here") && !s.body.contains("OTHER-OS-ONLY-COMMAND"));
         assert!(!s.files.iter().any(|f| f.starts_with("platform/")));
-        assert_eq!(s.missing, vec!["qwenlake-test-missing-tool", "QL_TEST_MISSING_ENV_VAR"]);
+        assert_eq!(s.missing, vec!["kisslake-test-missing-tool", "QL_TEST_MISSING_ENV_VAR"]);
         assert!(s.unverified);
         let r = s.render_for_model();
         assert!(r.contains("requirements not met") && r.contains("not been verified"));

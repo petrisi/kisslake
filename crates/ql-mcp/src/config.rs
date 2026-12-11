@@ -26,11 +26,11 @@ pub struct RawServer {
     /// Seconds; overrides the call timeout for this server.
     #[serde(default)]
     pub timeout: Option<u64>,
-    /// Names of qwenlake's own environment variables this stdio server may also see (opt-in:
+    /// Names of kisslake's own environment variables this stdio server may also see (opt-in:
     /// e.g. HTTPS_PROXY, NO_PROXY, SSL_CERT_FILE for downloads behind a proxy).
     #[serde(default, rename = "inheritEnv")]
     pub inherit_env: Vec<String>,
-    /// `"session"`: the running qwenlake session starts the server once and keeps it for the
+    /// `"session"`: the running kisslake session starts the server once and keeps it for the
     /// whole session (state survives between calls); default `"call"`: one process per call.
     #[serde(default)]
     pub lifetime: Option<String>,
@@ -55,7 +55,7 @@ pub struct Server {
     pub timeout: Option<u64>,
     /// Identity before `${VAR}` substitution (secrets don't change trust, the command does).
     pub identity: String,
-    /// Held by the qwenlake session (`"lifetime": "session"`), not started per call.
+    /// Held by the kisslake session (`"lifetime": "session"`), not started per call.
     pub session: bool,
 }
 
@@ -69,9 +69,9 @@ impl Server {
     }
 }
 
-/// The user's MCP config: `<config dir>/qwenlake/mcp.json`.
+/// The user's MCP config: `<config dir>/kisslake/mcp.json`.
 pub fn default_path() -> Option<PathBuf> {
-    dirs::config_dir().map(|d| d.join("qwenlake").join("mcp.json"))
+    dirs::config_dir().map(|d| d.join("kisslake").join("mcp.json"))
 }
 
 pub fn load(path: &Path) -> Result<Vec<Server>> {
@@ -217,7 +217,7 @@ mod tests {
         let s = parse(r#"{"mcpServers": {"cad": {"command": "build123d-mcp", "lifetime": "session"}, "plain": {"command": "x"}}}"#);
         assert!(s.iter().find(|x| x.name == "cad").unwrap().session);
         assert!(!s.iter().find(|x| x.name == "plain").unwrap().session);
-        // The lifetime is how qwenlake runs it, not what it is: trust and pins stay valid.
+        // The lifetime is how kisslake runs it, not what it is: trust and pins stay valid.
         let a = RawServer { command: Some("x".into()), ..Default::default() };
         let b = RawServer { lifetime: Some("session".into()), ..a.clone() };
         assert_eq!(identity(&a), identity(&b));

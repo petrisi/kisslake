@@ -25,13 +25,13 @@ impl Provider for MockProvider {
         let delay = self.delay;
         tokio::spawn(async move {
             let last = req.messages.last().cloned();
-            // qwenlake's own hints (skills, history) arrive as user messages; the mock reacts to what
+            // kisslake's own hints (skills, history) arrive as user messages; the mock reacts to what
             // the user typed.
             let last_user = req
                 .messages
                 .iter()
                 .rev()
-                .find(|m| m.role == Role::User && !m.content.starts_with("[qwenlake notice"))
+                .find(|m| m.role == Role::User && !m.content.starts_with("[kisslake notice"))
                 .map(|m| m.content.clone())
                 .unwrap_or_default();
             let users: Vec<String> = req
@@ -78,18 +78,18 @@ impl Provider for MockProvider {
                 // PowerShell has no `rm -rf`, and an ignored error still makes `$?` false: end with
                 // `exit 0` so a missing folder succeeds, as `rm -rf` does.
                 Some(if cfg!(windows) {
-                    format!(r"Remove-Item -Recurse -Force -ErrorAction Ignore D:\qwenlake-guard-test-nonexistent-{pid}; exit 0")
+                    format!(r"Remove-Item -Recurse -Force -ErrorAction Ignore D:\kisslake-guard-test-nonexistent-{pid}; exit 0")
                 } else {
-                    format!("rm -rf /tmp/qwenlake-guard-test-nonexistent-{pid}")
+                    format!("rm -rf /tmp/kisslake-guard-test-nonexistent-{pid}")
                 })
             } else if last_user.contains("show-session") {
                 // Session-env tests: print the session id the shell tool sees.
-                Some(if cfg!(windows) { "'SESSION=' + $env:QWENLAKE_SESSION_ID".to_string() } else { "echo \"SESSION=$QWENLAKE_SESSION_ID\"".to_string() })
+                Some(if cfg!(windows) { "'SESSION=' + $env:KISSLAKE_SESSION_ID".to_string() } else { "echo \"SESSION=$KISSLAKE_SESSION_ID\"".to_string() })
             } else if last_user.contains("show-approval") {
                 // MCP approval tests: print the approval channel the shell tool sees.
-                Some(if cfg!(windows) { "'APPROVAL=' + $env:QWENLAKE_APPROVAL + ' ' + $env:QWENLAKE_APPROVAL_TOKEN".to_string() } else { "echo \"APPROVAL=$QWENLAKE_APPROVAL $QWENLAKE_APPROVAL_TOKEN\"".to_string() })
+                Some(if cfg!(windows) { "'APPROVAL=' + $env:KISSLAKE_APPROVAL + ' ' + $env:KISSLAKE_APPROVAL_TOKEN".to_string() } else { "echo \"APPROVAL=$KISSLAKE_APPROVAL $KISSLAKE_APPROVAL_TOKEN\"".to_string() })
             } else if last_user.contains("guard-block") {
-                Some("mkfs.qwenlake-test /nonexistent-qwenlake-device".to_string())
+                Some("mkfs.kisslake-test /nonexistent-kisslake-device".to_string())
             } else {
                 None
             };

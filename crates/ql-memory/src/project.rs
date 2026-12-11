@@ -60,14 +60,14 @@ mod tests {
     #[test]
     fn remotes_normalize_to_one_identity() {
         for u in [
-            "git@github.com:Petri/QwenLake.git",
-            "https://github.com/petri/qwenlake",
-            "https://user@github.com/petri/qwenlake.git/",
-            "ssh://git@github.com:22/petri/qwenlake.git",
+            "git@github.com:Petri/KissLake.git",
+            "https://github.com/petri/kisslake",
+            "https://user@github.com/petri/kisslake.git/",
+            "ssh://git@github.com:22/petri/kisslake.git",
         ] {
-            assert_eq!(normalize_remote(u), "github.com/petri/qwenlake", "{u}");
+            assert_eq!(normalize_remote(u), "github.com/petri/kisslake", "{u}");
         }
-        assert_eq!(short_name("github.com/petri/qwenlake"), "qwenlake");
+        assert_eq!(short_name("github.com/petri/kisslake"), "kisslake");
         assert_eq!(short_name("/home/x/Projects/nas/"), "nas");
     }
 }

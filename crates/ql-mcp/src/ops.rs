@@ -1,5 +1,5 @@
-//! What `qwenlake mcp` does with a server, shared by the per-call path (the CLI connects, works,
-//! disconnects) and the session path (the running qwenlake holds the connection): the approval
+//! What `kisslake mcp` does with a server, shared by the per-call path (the CLI connects, works,
+//! disconnects) and the session path (the running kisslake holds the connection): the approval
 //! gate, tool-definition pinning, and the operations themselves. The session runs the gate
 //! itself for the servers it holds, so a process with the channel token can't skip it.
 
@@ -20,7 +20,7 @@ pub type BoxFut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 /// Ask the user: (summary, reason, session key) → the answer, or `None` when nobody can be asked.
 pub type Ask = Arc<dyn Fn(String, String, String) -> BoxFut<Option<Result<Answer>>> + Send + Sync>;
 
-/// Ask through the running qwenlake's approval channel (from the environment).
+/// Ask through the running kisslake's approval channel (from the environment).
 pub fn channel_ask() -> Ask {
     Arc::new(|summary, reason, key| Box::pin(async move { crate::approval::ask(&summary, &reason, &key).await }))
 }
@@ -69,14 +69,14 @@ impl Op {
     pub fn summary(&self) -> String {
         let server = &self.server;
         match &self.method {
-            Method::Tools => format!("qwenlake mcp tools {server}"),
-            Method::Schema { tool } => format!("qwenlake mcp schema {server} {tool}"),
-            Method::Call { tool, args, .. } => format!("qwenlake mcp call {server} {tool} {}", truncate(&Value::Object(args.clone()).to_string(), 300)),
-            Method::Resources { read: Some(u) } => format!("qwenlake mcp resources {server} --read {u}"),
-            Method::Resources { read: None } => format!("qwenlake mcp resources {server}"),
-            Method::Prompts { .. } => format!("qwenlake mcp prompts {server}"),
-            Method::Stop => format!("qwenlake mcp stop {server}"),
-            Method::Status => "qwenlake mcp servers".into(),
+            Method::Tools => format!("kisslake mcp tools {server}"),
+            Method::Schema { tool } => format!("kisslake mcp schema {server} {tool}"),
+            Method::Call { tool, args, .. } => format!("kisslake mcp call {server} {tool} {}", truncate(&Value::Object(args.clone()).to_string(), 300)),
+            Method::Resources { read: Some(u) } => format!("kisslake mcp resources {server} --read {u}"),
+            Method::Resources { read: None } => format!("kisslake mcp resources {server}"),
+            Method::Prompts { .. } => format!("kisslake mcp prompts {server}"),
+            Method::Stop => format!("kisslake mcp stop {server}"),
+            Method::Status => "kisslake mcp servers".into(),
         }
     }
 
@@ -116,9 +116,9 @@ pub async fn approved(ask: &Ask, summary: &str, reason: &str, key: &str, session
             Answer::Deny => Ok(false),
         },
         None => bail!(
-            "{reason}.\nNo approval is possible here (no qwenlake session to ask). Run it inside qwenlake \
-             — the agent's commands, or `!qwenlake mcp …` typed at the prompt — where the user is asked, \
-             or trust the server there first: `!qwenlake mcp trust <server>`."
+            "{reason}.\nNo approval is possible here (no kisslake session to ask). Run it inside kisslake \
+             — the agent's commands, or `!kisslake mcp …` typed at the prompt — where the user is asked, \
+             or trust the server there first: `!kisslake mcp trust <server>`."
         ),
     }
 }
@@ -156,7 +156,7 @@ pub async fn check_pins(ask: &Ask, s: &config::Server, trust_path: &Path, tools:
         for (n, old, new) in &changed {
             diff.push_str(&format!("{n}:\n{}", trust::diff(old, new)));
         }
-        let summary = format!("qwenlake mcp: tool definition changed on '{}': {}  [server id {}]", s.name, names.join(", "), &s.identity[..8]);
+        let summary = format!("kisslake mcp: tool definition changed on '{}': {}  [server id {}]", s.name, names.join(", "), &s.identity[..8]);
         let reason = format!("approve the changed definition{} (a changed description can carry instructions):\n{}", if names.len() > 1 { "s" } else { "" }, diff.trim_end());
         if !approved(ask, &summary, &reason, "", false).await? {
             return Ok(Some(format!("{}\nnot approved; the changed tool definitions:\n{diff}", denied(&summary))));
@@ -211,7 +211,7 @@ pub async fn execute(ask: &Ask, op: &Op, s: &config::Server, c: &Connection, tru
         Method::Resources { read: None } => Outcome::Done(Value::from(c.resources().await?)),
         Method::Prompts { get: Some(name), args } => Outcome::Done(c.prompt(name, args.clone()).await?),
         Method::Prompts { get: None, .. } => Outcome::Done(Value::from(c.prompts().await?)),
-        Method::Stop | Method::Status => bail!("'{}' is only for servers the qwenlake session holds", op.summary()),
+        Method::Stop | Method::Status => bail!("'{}' is only for servers the kisslake session holds", op.summary()),
     })
 }
 
@@ -225,7 +225,7 @@ mod tests {
         let j = serde_json::to_string(&op).unwrap();
         assert!(j.contains(r#""method":"call""#), "{j}");
         assert_eq!(serde_json::from_str::<Op>(&j).unwrap(), op);
-        assert_eq!(op.summary(), r#"qwenlake mcp call cad execute {"code":"box()"}"#);
+        assert_eq!(op.summary(), r#"kisslake mcp call cad execute {"code":"box()"}"#);
         let stop: Op = serde_json::from_str(r#"{"server": "cad", "method": "stop"}"#).unwrap();
         assert_eq!(stop.method, Method::Stop);
         assert!(serde_json::from_str::<Op>(r#"{"server": "cad", "method": "rm"}"#).is_err());

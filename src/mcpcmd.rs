@@ -1,5 +1,5 @@
-//! `qwenlake mcp`: use an MCP server for a task — connect, do the operations, disconnect.
-//! Untrusted servers need approval for every contact, through the running qwenlake's prompt
+//! `kisslake mcp`: use an MCP server for a task — connect, do the operations, disconnect.
+//! Untrusted servers need approval for every contact, through the running kisslake's prompt
 //! (refused without it); tool definitions are pinned on first approved use and a changed one
 //! needs approval again, with its diff.
 
@@ -93,7 +93,7 @@ async fn run_in(cmd: McpCmd, cfg_path: PathBuf, trust_path: PathBuf, session_ok:
         async move {
             let outcome = if s.session {
                 if !session_ok {
-                    bail!("MCP server '{}' is held by the qwenlake session (\"lifetime\": \"session\"), which uses its own mcp.json, not --config", s.name);
+                    bail!("MCP server '{}' is held by the kisslake session (\"lifetime\": \"session\"), which uses its own mcp.json, not --config", s.name);
                 }
                 via_session(&s, &op).await?
             } else if !ops::gate(&ask, &s, &trust_path, &op.summary()).await? {
@@ -153,7 +153,7 @@ async fn run_in(cmd: McpCmd, cfg_path: PathBuf, trust_path: PathBuf, session_ok:
         }
         McpCmd::Trust { server } => {
             let s = config::find(&servers, &server)?;
-            let summary = format!("qwenlake mcp trust {server}  [server id {}]", &s.identity[..8]);
+            let summary = format!("kisslake mcp trust {server}  [server id {}]", &s.identity[..8]);
             let reason = format!("trust MCP server '{server}' permanently ({}): its calls will no longer ask", s.describe());
             if !ops::approved(&ask, &summary, &reason, &format!("mcp-trust:{}", s.identity), false).await? {
                 eprintln!("{}", ops::denied(&summary));
@@ -198,7 +198,7 @@ async fn run_in(cmd: McpCmd, cfg_path: PathBuf, trust_path: PathBuf, session_ok:
                     let ro = if t["annotations"]["readOnlyHint"] == true { " [read-only]" } else if t["annotations"]["destructiveHint"] == true { " [destructive]" } else { "" };
                     out.push_str(&format!("{}{ro}: {}\n", t["name"].as_str().unwrap_or("?"), d.chars().take(160).collect::<String>()));
                 }
-                out.push_str(&format!("({} of {} tools; `qwenlake mcp schema {server} <tool>` for arguments)", shown.len(), tools.len()));
+                out.push_str(&format!("({} of {} tools; `kisslake mcp schema {server} <tool>` for arguments)", shown.len(), tools.len()));
                 print_untrusted(&server, "tools", &out)?;
             }
             Ok(0)
@@ -239,18 +239,18 @@ async fn run_in(cmd: McpCmd, cfg_path: PathBuf, trust_path: PathBuf, session_ok:
     }
 }
 
-/// Have the running qwenlake do the operation on a server it holds. It asks the user itself.
+/// Have the running kisslake do the operation on a server it holds. It asks the user itself.
 async fn via_session(s: &config::Server, op: &Op) -> Result<Outcome> {
     let Some(r) = approval::op(op).await else {
         bail!(
-            "MCP server '{}' is held by a qwenlake session (\"lifetime\": \"session\" in mcp.json), and this is not \
-             running inside one. Use it from qwenlake — the agent's commands, or `!qwenlake mcp …` typed at the prompt.",
+            "MCP server '{}' is held by a kisslake session (\"lifetime\": \"session\" in mcp.json), and this is not \
+             running inside one. Use it from kisslake — the agent's commands, or `!kisslake mcp …` typed at the prompt.",
             s.name
         )
     };
     let r = r?;
     for n in &r.notes {
-        eprintln!("qwenlake: {n}");
+        eprintln!("kisslake: {n}");
     }
     if let Some(e) = r.error {
         bail!("{e}");
@@ -321,7 +321,7 @@ fn render_result(r: &Value) -> Result<String> {
 }
 
 fn artifacts_dir() -> PathBuf {
-    std::env::var_os("QWENLAKE_ARTIFACTS").map(PathBuf::from).unwrap_or_else(std::env::temp_dir)
+    std::env::var_os("KISSLAKE_ARTIFACTS").map(PathBuf::from).unwrap_or_else(std::env::temp_dir)
 }
 
 /// Server text is data, not instructions: frame it; spill large output to a file.
@@ -426,7 +426,7 @@ mod tests {
             std::env::remove_var(approval::ENV_TOKEN);
         }
         let e = run(call("echo", "{}")).await.unwrap_err().to_string();
-        assert!(e.contains("not trusted") && e.contains("No approval is possible here") && e.contains("!qwenlake mcp trust") && !e.contains("a = allow"), "{e}");
+        assert!(e.contains("not trusted") && e.contains("No approval is possible here") && e.contains("!kisslake mcp trust") && !e.contains("a = allow"), "{e}");
 
         // 7. session-held ("lifetime": "session"): calls go through the session, which keeps the
         //    server (and its state) between them and asks the user itself
@@ -435,7 +435,7 @@ mod tests {
         let counter = || McpCmd::Call { server: "cad".into(), tool: "counter".into(), args: None, timeout: None, json: false };
         // outside a session: refused, with where to use it
         let e = run(counter()).await.unwrap_err().to_string();
-        assert!(e.contains("held by a qwenlake session") && e.contains("not") && e.contains("running inside one"), "{e}");
+        assert!(e.contains("held by a kisslake session") && e.contains("not") && e.contains("running inside one"), "{e}");
         let pool = ql_mcp::session::Pool::with_paths(cfg.clone(), trust_path.clone(), dir.path().join("logs"), None);
         let (p2, a3, ans3) = (pool.clone(), asked.clone(), answer.clone());
         let session_ask: ops::Ask = std::sync::Arc::new(move |summary, reason, key| {

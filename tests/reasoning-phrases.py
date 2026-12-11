@@ -4,7 +4,7 @@ Usage: python -I tests/reasoning-phrases.py <session.jsonl | sessions_dir> [...]
 
 A turn counts when its reasoning says the user said/resent/repeated/is waiting/…, and no real user
 message (typed, queued, voice) came since the previous assistant turn: the claim can only be about
-a tool result or a qwenlake notice. Also prints the cached share of prompt tokens per request.
+a tool result or a kisslake notice. Also prints the cached share of prompt tokens per request.
 """
 import json, re, sys
 from pathlib import Path

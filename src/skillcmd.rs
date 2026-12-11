@@ -1,11 +1,11 @@
-//! `qwenlake skill …` and `qwenlake eval skills`.
+//! `kisslake skill …` and `kisslake eval skills`.
 
 use crate::config::{self, Config};
 use clap::Subcommand;
 use ql_skills::{Layer, Library, builtin::BUILTIN};
 use std::path::PathBuf;
 
-/// Minimum BM25 score for turn-start skill hints (tuned with `qwenlake eval skills`).
+/// Minimum BM25 score for turn-start skill hints (tuned with `kisslake eval skills`).
 pub const DEFAULT_HINT_SCORE: f32 = 8.0;
 
 #[derive(Subcommand)]
@@ -398,12 +398,12 @@ struct HintSet {
     case: Vec<HintCase>,
 }
 
-/// `qwenlake eval hints`: compare the old score-only rule with `ql_core::hints::select`.
+/// `kisslake eval hints`: compare the old score-only rule with `ql_core::hints::select`.
 fn eval_hints(set: &std::path::Path, verbose: bool, cfg: &Config) -> anyhow::Result<()> {
     use ql_core::hints::{self, HintConfig};
     let cases: HintSet = toml::from_str(&std::fs::read_to_string(set).map_err(|e| anyhow::anyhow!("{}: {e}", set.display()))?)?;
     let mut lib = library(cfg)?;
-    let emb = crate::embedcfg::installed(cfg).ok_or_else(|| anyhow::anyhow!("the embedding model is not installed (qwenlake models install)"))?;
+    let emb = crate::embedcfg::installed(cfg).ok_or_else(|| anyhow::anyhow!("the embedding model is not installed (kisslake models install)"))?;
     lib.attach_vectors(ql_core::embeddings::skill_vectors(&lib, &emb).map_err(|e| anyhow::anyhow!(e))?);
     let generic = ql_embed::embed_cached(&emb, hints::GENERIC_TASKS).map_err(|e| anyhow::anyhow!(e))?;
     let w = ql_core::embeddings::KEYWORD_WEIGHT;
@@ -507,7 +507,7 @@ struct DedupSet {
     pair: Vec<DedupPair>,
 }
 
-/// `qwenlake eval dedup`: word overlap and embedding similarity per labelled pair, and thresholds.
+/// `kisslake eval dedup`: word overlap and embedding similarity per labelled pair, and thresholds.
 fn eval_dedup(set: &std::path::Path, cfg: &Config) -> anyhow::Result<()> {
     use ql_memory::dedup;
     let s: DedupSet = toml::from_str(&std::fs::read_to_string(set).map_err(|e| anyhow::anyhow!("{}: {e}", set.display()))?)?;

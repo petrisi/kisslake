@@ -1,10 +1,10 @@
 //! Near-duplicate check for learnings: compares what two facts say, not their boilerplate.
 //!
 //! Facts written by agents share a lot of wording that says nothing about the fact itself:
-//! versions ("qwenlake 0.1.0"), dates, commit hashes, "verified on <host>". A keyword search over
+//! versions ("kisslake 0.1.0"), dates, commit hashes, "verified on <host>". A keyword search over
 //! that flagged distinct facts about one tool as duplicates. Both measures here first remove it:
 //! word overlap (Jaccard) without a model, cosine similarity of embeddings with one (callers embed
-//! `clean()` text). Thresholds are tuned with `qwenlake eval dedup`.
+//! `clean()` text). Thresholds are tuned with `kisslake eval dedup`.
 
 use regex::Regex;
 use std::collections::HashSet;
@@ -87,9 +87,9 @@ mod tests {
 
     #[test]
     fn boilerplate_is_ignored() {
-        assert_eq!(clean("qwenlake 0.1.0 (b78618c) bug, verified 2026-12-06: X"), "qwenlake ( ) bug, verified : x");
-        let a = "qwenlake 0.1.0 (b78618c), verified 2026-12-06 on devbox: QWENLAKE_SESSION_ID is process-global.";
-        let b = "qwenlake 0.1.0 exposes QWENLAKE_API_KEY to every shell tool call (seen on devbox 2026-12-06).";
+        assert_eq!(clean("kisslake 0.1.0 (b78618c) bug, verified 2026-12-06: X"), "kisslake ( ) bug, verified : x");
+        let a = "kisslake 0.1.0 (b78618c), verified 2026-12-06 on devbox: KISSLAKE_SESSION_ID is process-global.";
+        let b = "kisslake 0.1.0 exposes KISSLAKE_API_KEY to every shell tool call (seen on devbox 2026-12-06).";
         assert!(jaccard(a, b) < JACCARD_MIN, "{}", jaccard(a, b));
         let c = "The shell tool's output is capped at 30000 characters, keeping the head and the tail.";
         assert!(jaccard(c, c) > 0.99);

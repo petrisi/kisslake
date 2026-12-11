@@ -91,7 +91,7 @@ async fn state_survives_between_calls_and_the_gate_runs_in_the_session() {
     assert!(r.notes.iter().any(|n| n.contains("started MCP server 'cad'")), "{:?}", r.notes);
     assert_eq!(text(&pool.handle(call("cad", "counter"), &a.ask).await), "2");
     assert_eq!(a.asked.lock().unwrap().len(), 2);
-    assert!(a.asked.lock().unwrap()[1].starts_with("qwenlake mcp call cad counter"), "{:?}", a.asked.lock().unwrap());
+    assert!(a.asked.lock().unwrap()[1].starts_with("kisslake mcp call cad counter"), "{:?}", a.asked.lock().unwrap());
     assert!(notices.lock().unwrap().iter().any(|n| n.contains("started")));
     let pid: u32 = text(&pool.handle(call("cad", "pid"), &a.ask).await).parse().unwrap();
     assert_eq!(pool.running().await, vec!["cad".to_string()]);
@@ -204,7 +204,7 @@ async fn the_channel_runs_operations_only_with_the_token() {
     pool.shutdown().await;
 }
 
-/// qwenlake killed without cleaning up: the server must not outlive it. Windows: the job object
+/// kisslake killed without cleaning up: the server must not outlive it. Windows: the job object
 /// (kill on close) ends the server and its children. Linux: the kernel signals the server
 /// (parent death); macOS: the server sees its stdin close. Children a Unix server starts are
 /// its own business there.

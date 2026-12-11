@@ -1,9 +1,9 @@
-//! User configuration: ~/.config/qwenlake/config.toml (+ models.toml registry overrides).
+//! User configuration: ~/.config/kisslake/config.toml (+ models.toml registry overrides).
 
 use serde::Deserialize;
 use std::path::PathBuf;
 
-pub const SAMPLE: &str = r#"# qwenlake configuration
+pub const SAMPLE: &str = r#"# kisslake configuration
 # model = "qwen3.8-27b"          # default: registry role "main"
 # effort = "medium"              # reasoning effort, sent only if the model supports it
 # Model servers (OpenAI-compatible). Each registry model names one by `endpoint`.
@@ -19,13 +19,13 @@ pub const SAMPLE: &str = r#"# qwenlake configuration
 # compact_at = 160000            # auto-compact at this many context tokens (capped at 75% of the model window)
 # keep_recent_tokens = 20000     # recent context kept verbatim after compaction
 # cache_ttl_secs = 1200          # assumed prompt-cache lifetime; pending skill unloads apply after longer pauses
-# parallel_tools = true          # several `qwenlake gen` calls in one reply run at the same time
+# parallel_tools = true          # several `kisslake gen` calls in one reply run at the same time
 # tool_concurrency = 3           # at most this many of them at once
 # skill_dirs = ["~/src/my-skills"]         # user skill libraries (default: <config dir>/skills)
-# skill_packs = ["https://github.com/petrisi/qwenlake-skills"]   # git skill packs (`qwenlake skill sync`)
+# skill_packs = ["https://github.com/petrisi/qwenlake-skills"]   # git skill packs (`kisslake skill sync`)
 # skill_hints = true             # suggest matching skills to the agent when a turn starts
 # skill_hint_min_score = 8.0    # search score needed for a hint
-# knowledge_dir = "~/src/qwenlake-knowledge"   # digests + learnings (git repo recommended)
+# knowledge_dir = "~/src/kisslake-knowledge"   # digests + learnings (git repo recommended)
 # knowledge_sync = true          # git pull at start, commit + push digests/learnings (default: on if it is a repo)
 # digests = true                 # write a digest of each session (idle, exit, catch-up)
 # digest_idle_minutes = 10
@@ -57,7 +57,7 @@ pub struct Config {
     pub parallel_tools: Option<bool>,
     pub tool_concurrency: Option<usize>,
     pub skill_dirs: Option<Vec<String>>,
-    /// Git URLs of skill packs (`qwenlake skill sync`); default: the qwenlake-skills repo.
+    /// Git URLs of skill packs (`kisslake skill sync`); default: the qwenlake-skills repo.
     pub skill_packs: Option<Vec<String>>,
     pub skill_hints: Option<bool>,
     pub skill_hint_min_score: Option<f32>,
@@ -108,9 +108,9 @@ pub fn expand_home(p: &str) -> PathBuf {
 
 pub const DEFAULT_SKILL_PACK: &str = "https://github.com/petrisi/qwenlake-skills";
 
-/// Configured skill packs: (git URL, local folder under `<data dir>/qwenlake/skill-packs`).
+/// Configured skill packs: (git URL, local folder under `<data dir>/kisslake/skill-packs`).
 pub fn skill_packs(cfg: &Config) -> Vec<(String, PathBuf)> {
-    let base = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(".")).join("qwenlake").join("skill-packs");
+    let base = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(".")).join("kisslake").join("skill-packs");
     cfg.skill_packs
         .clone()
         .unwrap_or_else(|| vec![DEFAULT_SKILL_PACK.to_string()])
@@ -123,7 +123,7 @@ pub fn skill_packs(cfg: &Config) -> Vec<(String, PathBuf)> {
 }
 
 /// Skill library roots, lowest precedence first: synced packs, user libraries, the project's
-/// `.qwenlake/skills`.
+/// `.kisslake/skills`.
 pub fn skill_roots(cfg: &Config, cwd: &std::path::Path) -> Vec<(ql_skills::Layer, PathBuf)> {
     let mut roots = vec![];
     for (_, dir) in skill_packs(cfg) {
@@ -138,12 +138,12 @@ pub fn skill_roots(cfg: &Config, cwd: &std::path::Path) -> Vec<(ql_skills::Layer
     for u in user {
         roots.push((ql_skills::Layer::User, u));
     }
-    roots.push((ql_skills::Layer::Project, cwd.join(".qwenlake").join("skills")));
+    roots.push((ql_skills::Layer::Project, cwd.join(".kisslake").join("skills")));
     roots
 }
 
 pub fn config_dir() -> Option<PathBuf> {
-    dirs::config_dir().map(|d| d.join("qwenlake"))
+    dirs::config_dir().map(|d| d.join("kisslake"))
 }
 
 pub fn load() -> anyhow::Result<(Config, Vec<String>)> {

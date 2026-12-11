@@ -1,6 +1,6 @@
-//! Approval channel between `qwenlake mcp` (a child of the shell tool) and the running qwenlake,
+//! Approval channel between `kisslake mcp` (a child of the shell tool) and the running kisslake,
 //! whose UI shows the prompt. The parent listens on 127.0.0.1 (random port) and gives children
-//! `QWENLAKE_APPROVAL` (address) and `QWENLAKE_APPROVAL_TOKEN`. One JSON request per connection,
+//! `KISSLAKE_APPROVAL` (address) and `KISSLAKE_APPROVAL_TOKEN`. One JSON request per connection,
 //! size-limited; the token is compared in constant time.
 //!
 //! A request either asks the user (the default) or, with `op`, asks the session to run an MCP
@@ -14,8 +14,8 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 
 use crate::ops::{BoxFut, Op};
 
-pub const ENV_ADDR: &str = "QWENLAKE_APPROVAL";
-pub const ENV_TOKEN: &str = "QWENLAKE_APPROVAL_TOKEN";
+pub const ENV_ADDR: &str = "KISSLAKE_APPROVAL";
+pub const ENV_TOKEN: &str = "KISSLAKE_APPROVAL_TOKEN";
 const MAX_REQUEST: u64 = 1024 * 1024;
 /// The largest operation result the session sends back (the CLI saves big output to a file).
 pub const MAX_REPLY: usize = 16 * 1024 * 1024;
@@ -77,7 +77,7 @@ struct Reply {
     mcp: Option<OpReply>,
 }
 
-/// Client side: ask the running qwenlake. `None` when there is no approval channel.
+/// Client side: ask the running kisslake. `None` when there is no approval channel.
 pub async fn ask(summary: &str, reason: &str, key: &str) -> Option<Result<Answer>> {
     let addr = std::env::var(ENV_ADDR).ok()?;
     let token = std::env::var(ENV_TOKEN).ok()?;
@@ -98,8 +98,8 @@ pub async fn ask_at(addr: &str, token: &str, summary: &str, reason: &str, key: &
     serde_json::from_str::<Reply>(reply.trim())?.answer.context("the approval channel sent no answer")
 }
 
-/// Client side: have the running qwenlake run an operation on a server it holds. `None` when
-/// there is no channel (not inside a qwenlake session).
+/// Client side: have the running kisslake run an operation on a server it holds. `None` when
+/// there is no channel (not inside a kisslake session).
 pub async fn op(op: &Op) -> Option<Result<OpReply>> {
     let addr = std::env::var(ENV_ADDR).ok()?;
     let token = std::env::var(ENV_TOKEN).ok()?;
@@ -107,7 +107,7 @@ pub async fn op(op: &Op) -> Option<Result<OpReply>> {
 }
 
 pub async fn op_at(addr: &str, token: &str, op: &Op) -> Result<OpReply> {
-    let mut s = tokio::net::TcpStream::connect(addr).await.with_context(|| format!("qwenlake session channel {addr} not reachable"))?;
+    let mut s = tokio::net::TcpStream::connect(addr).await.with_context(|| format!("kisslake session channel {addr} not reachable"))?;
     let req = Request { token: token.into(), summary: String::new(), reason: String::new(), key: String::new(), op: Some(op.clone()) };
     let mut line = serde_json::to_string(&req)?;
     if line.len() as u64 >= MAX_REQUEST {
@@ -118,16 +118,16 @@ pub async fn op_at(addr: &str, token: &str, op: &Op) -> Result<OpReply> {
     let mut reply = String::new();
     BufReader::new(s).take(MAX_REPLY as u64 + 64 * 1024).read_line(&mut reply).await?;
     if reply.trim().is_empty() {
-        bail!("the qwenlake session closed the channel without an answer");
+        bail!("the kisslake session closed the channel without an answer");
     }
     match serde_json::from_str::<Reply>(reply.trim())? {
         Reply { mcp: Some(r), .. } => Ok(r),
-        Reply { answer: Some(Answer::Deny), .. } => bail!("the qwenlake session refused the request"),
-        _ => bail!("the qwenlake session sent no result"),
+        Reply { answer: Some(Answer::Deny), .. } => bail!("the kisslake session refused the request"),
+        _ => bail!("the kisslake session sent no result"),
     }
 }
 
-/// Server side, run by a qwenlake agent core whose user can answer. `decide` shows the prompt.
+/// Server side, run by a kisslake agent core whose user can answer. `decide` shows the prompt.
 /// The listener stops when the `Endpoint` is dropped.
 pub struct Endpoint {
     pub addr: String,
@@ -192,7 +192,7 @@ where
                 let reply = match (read, serde_json::from_str::<Request>(line.trim())) {
                     (Ok(Ok(_)), Ok(req)) if constant_time_eq(req.token.as_bytes(), expected.as_bytes()) => match (req.op.clone(), &ops) {
                         (Some(op), Some(ops)) => Reply { mcp: Some(ops(op).await), answer: None },
-                        (Some(_), None) => Reply { mcp: Some(OpReply::error("this qwenlake holds no MCP servers")), answer: None },
+                        (Some(_), None) => Reply { mcp: Some(OpReply::error("this kisslake holds no MCP servers")), answer: None },
                         (None, _) => Reply { answer: Some(decide(req).await), mcp: None },
                     },
                     _ => Reply { answer: Some(Answer::Deny), mcp: None },

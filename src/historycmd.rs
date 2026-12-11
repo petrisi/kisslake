@@ -1,4 +1,4 @@
-//! `qwenlake history …` and `qwenlake learn …`: cross-session memory for humans and the agent.
+//! `kisslake history …` and `kisslake learn …`: cross-session memory for humans and the agent.
 
 use crate::config::Config;
 use clap::Subcommand;
@@ -14,7 +14,7 @@ pub enum HistoryCmd {
         /// Only sessions from the current project.
         #[arg(long)]
         here: bool,
-        /// Include the current session (excluded by default when run from inside qwenlake).
+        /// Include the current session (excluded by default when run from inside kisslake).
         #[arg(long)]
         all: bool,
         #[arg(long, default_value_t = 5)]
@@ -98,7 +98,7 @@ pub fn sync_enabled(cfg: &Config, p: &Paths) -> bool {
 }
 
 fn current_project() -> String {
-    std::env::var("QWENLAKE_PROJECT").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| project::project_id(&std::env::current_dir().unwrap_or_default()))
+    std::env::var("KISSLAKE_PROJECT").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| project::project_id(&std::env::current_dir().unwrap_or_default()))
 }
 
 fn open(p: &Paths) -> anyhow::Result<Memory> {
@@ -130,7 +130,7 @@ pub async fn history(cmd: HistoryCmd, cfg: &Config, provider: impl FnOnce() -> a
             });
             let opts = SearchOpts {
                 project: Some(proj.clone()),
-                exclude_session: if all { None } else { std::env::var("QWENLAKE_SESSION_ID").ok() },
+                exclude_session: if all { None } else { std::env::var("KISSLAKE_SESSION_ID").ok() },
                 limit: if here { limit * 4 } else { limit },
                 qvec,
             };
@@ -165,7 +165,7 @@ pub async fn history(cmd: HistoryCmd, cfg: &Config, provider: impl FnOnce() -> a
             let provider = provider()?;
             let targets: Vec<ql_memory::SessionInfo> = match (id, missing) {
                 (Some(id), _) => vec![find_session(&p, &id)?],
-                (None, true) => ql_memory::sessions_needing_digest(&p, std::env::var("QWENLAKE_SESSION_ID").ok().as_deref(), std::time::Duration::ZERO, 2)
+                (None, true) => ql_memory::sessions_needing_digest(&p, std::env::var("KISSLAKE_SESSION_ID").ok().as_deref(), std::time::Duration::ZERO, 2)
                     .into_iter()
                     .take(max)
                     .collect(),
@@ -253,9 +253,9 @@ pub fn learn(cmd: LearnCmd, cfg: &Config) -> anyhow::Result<()> {
                 recorded_on: RecordedOn {
                     host: project::hostname(),
                     os: std::env::consts::OS.into(),
-                    session: std::env::var("QWENLAKE_SESSION_ID").unwrap_or_default(),
+                    session: std::env::var("KISSLAKE_SESSION_ID").unwrap_or_default(),
                     at: chrono::Utc::now().to_rfc3339(),
-                    model: std::env::var("QWENLAKE_MODEL").unwrap_or_default(),
+                    model: std::env::var("KISSLAKE_MODEL").unwrap_or_default(),
                     project: current_project(),
                 },
                 verified_at: today,
@@ -285,11 +285,11 @@ pub fn learn(cmd: LearnCmd, cfg: &Config) -> anyhow::Result<()> {
                 println!("  {}  [{}] {}{sim}", pr.key, pr.subjects.join(", "), pr.fact);
             }
             if !props.is_empty() {
-                println!("\nqwenlake learn accept <key>… | --all     qwenlake learn reject <key>… | --all");
+                println!("\nkisslake learn accept <key>… | --all     kisslake learn reject <key>… | --all");
             }
         }
         LearnCmd::Accept { keys, all } | LearnCmd::Reject { keys, all } if keys.is_empty() && !all => {
-            anyhow::bail!("give proposal keys (see `qwenlake learn proposed`) or --all")
+            anyhow::bail!("give proposal keys (see `kisslake learn proposed`) or --all")
         }
         cmd @ (LearnCmd::Accept { .. } | LearnCmd::Reject { .. }) => {
             let (accepting, keys, all) = match cmd {
@@ -373,7 +373,7 @@ struct HistSet {
     case: Vec<HistCase>,
 }
 
-/// `qwenlake eval history`: ranking quality and hint-threshold sweep on a synthetic corpus.
+/// `kisslake eval history`: ranking quality and hint-threshold sweep on a synthetic corpus.
 /// Uses a temporary index; never touches the real history.
 mod embedded {
     include!(concat!(env!("OUT_DIR"), "/history_eval.rs"));

@@ -1,6 +1,6 @@
-//! MCP client for `qwenlake mcp`: connect to a server only for the operations a task needs,
+//! MCP client for `kisslake mcp`: connect to a server only for the operations a task needs,
 //! then disconnect. Untrusted servers need the user's approval for every call (through the
-//! running qwenlake's UI; refused without it); tool definitions are pinned on first use.
+//! running kisslake's UI; refused without it); tool definitions are pinned on first use.
 //! Servers with `"lifetime": "session"` are held by the running session instead (`session`).
 
 pub mod approval;

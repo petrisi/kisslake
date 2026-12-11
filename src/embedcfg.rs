@@ -40,7 +40,7 @@ pub fn install(spec: &models::ModelSpec, download: bool) -> anyhow::Result<()> {
         return Ok(());
     }
     if !download {
-        anyhow::bail!("model {} not installed (run `qwenlake models install`)", spec.name);
+        anyhow::bail!("model {} not installed (run `kisslake models install`)", spec.name);
     }
     eprintln!("downloading {} ({} MB, {})…", spec.repo, spec.total_size() / 1_000_000, spec.license);
     let mut last = 0u64;

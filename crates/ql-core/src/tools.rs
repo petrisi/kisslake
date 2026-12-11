@@ -12,7 +12,7 @@ use tokio_util::sync::CancellationToken;
 pub const MAX_OUTPUT_CHARS: usize = 30_000;
 
 /// Extra environment for the commands one agent runs (session id, project, model, artifacts dir),
-/// so `qwenlake` CLI calls made by the agent know which session they belong to. Owned by each agent
+/// so `kisslake` CLI calls made by the agent know which session they belong to. Owned by each agent
 /// core and passed to every command it starts: subagents have their own (no process-wide state).
 pub type ChildEnv = std::sync::Arc<Vec<(String, String)>>;
 
@@ -63,9 +63,9 @@ pub fn definitions(shell: ShellKind) -> Vec<ToolDef> {
             name: "shell".into(),
             description: format!(
                 "Run a command in {} in the session working directory. Non-interactive (no stdin). Returns combined stdout/stderr and exit code. \
-                 Use for builds, git, package managers, system inspection, and the `qwenlake` CLI. \
+                 Use for builds, git, package managers, system inspection, and the `kisslake` CLI. \
                  Default timeout 120 s (max 1800); with `background`, default 7200 s (max 86400). \
-                 Several `qwenlake gen` calls sent in one reply run in parallel; all other calls run in order.",
+                 Several `kisslake gen` calls sent in one reply run in parallel; all other calls run in order.",
                 shell.label()
             ),
             parameters: json!({
@@ -228,7 +228,7 @@ pub(crate) async fn run_shell(
         }
     };
     // Own hidden console: the command's code page (set by `pwsh_script`, or by `chcp` in the
-    // command) does not leak into the terminal qwenlake runs in, and children cannot read its input.
+    // command) does not leak into the terminal kisslake runs in, and children cannot read its input.
     #[cfg(windows)]
     c.creation_flags(CREATE_NO_WINDOW);
     c.current_dir(&ctx.cwd);
@@ -447,7 +447,7 @@ async fn kill_tree(pid: Option<u32>) {
     }
 }
 /// Windows: `taskkill /T` stops the command with its child processes. Its report ("SUCCESS:
-/// The process with PID …") must not reach qwenlake's own terminal (it was printed over the
+/// The process with PID …") must not reach kisslake's own terminal (it was printed over the
 /// TUI), and it gets no console window of its own.
 #[cfg(not(unix))]
 async fn kill_tree(pid: Option<u32>) {
@@ -462,7 +462,7 @@ async fn kill_tree(pid: Option<u32>) {
 
 /// Where full output goes when it is cut: the session's artifacts folder, else the temp folder.
 fn spill_dir(env: &ChildEnv) -> PathBuf {
-    env.iter().find(|(k, _)| k == "QWENLAKE_ARTIFACTS").map(|(_, v)| PathBuf::from(v)).unwrap_or_else(std::env::temp_dir)
+    env.iter().find(|(k, _)| k == "KISSLAKE_ARTIFACTS").map(|(_, v)| PathBuf::from(v)).unwrap_or_else(std::env::temp_dir)
 }
 
 /// Collects command output in bounded memory. Up to `MAX_OUTPUT_CHARS` it is kept whole; beyond
@@ -558,7 +558,7 @@ mod windows_spill_tests {
 
     async fn run_in(cmd: &str, dir: &std::path::Path) -> ToolOutcome {
         let (tx, _rx) = mpsc::unbounded_channel();
-        let env: ChildEnv = std::sync::Arc::new(vec![("QWENLAKE_ARTIFACTS".into(), dir.display().to_string())]);
+        let env: ChildEnv = std::sync::Arc::new(vec![("KISSLAKE_ARTIFACTS".into(), dir.display().to_string())]);
         let args = json!({ "command": cmd }).to_string();
         execute("shell", &args, &ToolCtx { env, ..ToolCtx::new(ShellKind::Pwsh) }, CancellationToken::new(), tx).await
     }
@@ -600,7 +600,7 @@ mod tests {
 
     async fn run_in(cmd: &str, dir: &std::path::Path) -> ToolOutcome {
         let (tx, _rx) = mpsc::unbounded_channel();
-        let env: ChildEnv = std::sync::Arc::new(vec![("QWENLAKE_ARTIFACTS".into(), dir.display().to_string())]);
+        let env: ChildEnv = std::sync::Arc::new(vec![("KISSLAKE_ARTIFACTS".into(), dir.display().to_string())]);
         let args = json!({ "command": cmd }).to_string();
         execute("shell", &args, &ToolCtx { env, ..ToolCtx::new(ShellKind::Bash) }, CancellationToken::new(), tx).await
     }
@@ -760,7 +760,7 @@ mod stop_tests {
     }
 
     /// Windows: cancelling must not print taskkill's "SUCCESS: The process with PID …" lines into
-    /// qwenlake's terminal (they appeared over the TUI). Runs the helper below in a child test
+    /// kisslake's terminal (they appeared over the TUI). Runs the helper below in a child test
     /// process and checks what reached that process's own stdout/stderr.
     #[cfg(windows)]
     #[test]

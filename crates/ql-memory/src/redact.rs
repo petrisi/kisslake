@@ -50,7 +50,7 @@ mod tests {
 
     #[test]
     fn masks_common_secrets() {
-        let t = "export QWENLAKE_API_KEY=sk-sp-abcdef1234567890abcdef\n\
+        let t = "export KISSLAKE_API_KEY=sk-sp-abcdef1234567890abcdef\n\
                  curl -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.abc.def' https://x\n\
                  password: hunter2hunter2\n\
                  git clone https://user:s3cretpass@github.com/x/y\n\

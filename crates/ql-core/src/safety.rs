@@ -555,18 +555,18 @@ fn has_flag(args: &[String], short: char, long: &[&str]) -> bool {
     args.iter().any(|a| long.contains(&a.as_str()) || (a.starts_with('-') && !a.starts_with("--") && a[1..].contains(short)))
 }
 
-/// Is `path` qwenlake's MCP trust file, or the MCP server config in qwenlake's config folder?
+/// Is `path` kisslake's MCP trust file, or the MCP server config in kisslake's config folder?
 /// Changing them trusts or adds a server (adding a stdio server is running a program).
 pub fn is_mcp_control_file(path: &str) -> bool {
     let p = path.trim_matches(|c| c == '"' || c == '\'' || c == '`');
     let mut parts = p.rsplit(['/', '\\']);
     let name = parts.next().unwrap_or("").to_ascii_lowercase();
     let parent = parts.next().unwrap_or("").to_ascii_lowercase();
-    name.starts_with("mcp-trust.json") || (name == "mcp.json" && parent == "qwenlake")
+    name.starts_with("mcp-trust.json") || (name == "mcp.json" && parent == "kisslake")
 }
 
 /// The write/edit tools: confirm before changing the MCP control files, and in strict mode
-/// before overwriting an existing file outside the project folder and qwenlake's own config
+/// before overwriting an existing file outside the project folder and kisslake's own config
 /// folder (creating new files doesn't ask).
 pub fn check_file_write(path: &Path, mode: Mode, cwd: &Path) -> Verdict {
     let shown = path.display().to_string();
@@ -574,7 +574,7 @@ pub fn check_file_write(path: &Path, mode: Mode, cwd: &Path) -> Verdict {
         return Verdict::new(Level::Confirm, "mcp-file", &shown, format!("changes {shown}, which trusts or adds MCP servers"));
     }
     if mode == Mode::Strict && path.exists() {
-        let config = dirs::config_dir().map(|d| d.join("qwenlake"));
+        let config = dirs::config_dir().map(|d| d.join("kisslake"));
         if !is_within(path, cwd) && !config.is_some_and(|c| is_within(path, &c)) {
             return Verdict::new(Level::Confirm, "overwrite-outside", &shown, format!("overwrites {shown}, outside the project folder (strict mode)"));
         }
@@ -595,7 +595,7 @@ fn is_within(path: &Path, dir: &Path) -> bool {
 }
 
 /// Programs that start a command outside the agent's process tree, or give it a terminal of
-/// its own: they could answer a prompt meant for a person (`qwenlake mcp`'s terminal fallback).
+/// its own: they could answer a prompt meant for a person (`kisslake mcp`'s terminal fallback).
 fn escapes_process_tree(prog: &str, args: &[String]) -> bool {
     match prog {
         "systemd-run" | "setsid" => true,
@@ -605,9 +605,9 @@ fn escapes_process_tree(prog: &str, args: &[String]) -> bool {
     }
 }
 
-/// Does this command line run `qwenlake mcp` (as words, or inside a quoted command string)?
-fn mentions_qwenlake_mcp(words: &[String]) -> bool {
-    words.windows(2).any(|p| base(&p[0]) == "qwenlake" && p[1] == "mcp") || words.iter().any(|x| x.to_ascii_lowercase().contains("qwenlake mcp") || x.to_ascii_lowercase().contains("qwenlake.exe mcp"))
+/// Does this command line run `kisslake mcp` (as words, or inside a quoted command string)?
+fn mentions_kisslake_mcp(words: &[String]) -> bool {
+    words.windows(2).any(|p| base(&p[0]) == "kisslake" && p[1] == "mcp") || words.iter().any(|x| x.to_ascii_lowercase().contains("kisslake mcp") || x.to_ascii_lowercase().contains("kisslake.exe mcp"))
 }
 
 /// Programs that only read the files they are given.
@@ -674,9 +674,9 @@ fn check_words(words: &[String], shell: ShellKind, ctx: &Ctx, depth: usize) -> V
     {
         return check_words(&rest, shell, ctx, depth);
     }
-    let mcp = mentions_qwenlake_mcp(words);
+    let mcp = mentions_kisslake_mcp(words);
     if mcp && words.first().is_some_and(|f| base(f) == "unbuffer") {
-        return Verdict::new(Level::Confirm, "escape", "unbuffer", "gives `qwenlake mcp` a terminal of its own (unbuffer)".into());
+        return Verdict::new(Level::Confirm, "escape", "unbuffer", "gives `kisslake mcp` a terminal of its own (unbuffer)".into());
     }
     let (w, from_stdin) = unwrap_command(words);
     let Some(first) = w.first() else { return Verdict::allow() };
@@ -688,7 +688,7 @@ fn check_words(words: &[String], shell: ShellKind, ctx: &Ctx, depth: usize) -> V
         }
     }
     // Commands whose argument list can't show what they will run (`at` reads it from stdin, a
-    // scheduled task's action is an object): ask always; the others when they run `qwenlake mcp`.
+    // scheduled task's action is an object): ask always; the others when they run `kisslake mcp`.
     if matches!(prog.as_str(), "at" | "batch" | "register-scheduledtask" | "new-scheduledtask") || (mcp && escapes_process_tree(&prog, &w[1..])) {
         return Verdict::new(Level::Confirm, "escape", &prog, format!("{prog} starts a command outside the agent's process tree"));
     }
@@ -1187,7 +1187,7 @@ mod tests {
             (r#"rm -rf /home/u/proj/build"#, A),
             (r#"rm -rf build/*"#, A),
             (r#"rm notes.txt"#, A),
-            (r#"rm -f /tmp/qwenlake-test.log"#, A),
+            (r#"rm -f /tmp/kisslake-test.log"#, A),
             (r#"echo "rm -rf /""#, A),
             (r#"echo 'rm -rf ~'"#, A),
             (r#"grep -rn 'rm -rf' scripts/"#, A),
@@ -1218,20 +1218,20 @@ mod tests {
             (r#"terraform destroy -auto-approve"#, C),
             (r#"terraform plan"#, A),
             // escapes from the process tree (MCP terminal-prompt fallback) and MCP control files
-            (r#"systemd-run --user --pty qwenlake mcp call blender x"#, C),
-            (r#"setsid qwenlake mcp tools blender"#, C),
-            (r#"script -qc "qwenlake mcp call blender x" /dev/null"#, C),
-            (r#"unbuffer qwenlake mcp call blender x"#, C),
-            (r#"echo 'qwenlake mcp call x' | at now"#, C),
-            (r#"cat ~/.config/qwenlake/mcp-trust.json"#, A), // reading is fine
-            (r#"cat x.json > ~/.config/qwenlake/mcp-trust.json"#, C),
-            (r#"cp x.json ~/.config/qwenlake/mcp.json"#, C),
+            (r#"systemd-run --user --pty kisslake mcp call blender x"#, C),
+            (r#"setsid kisslake mcp tools blender"#, C),
+            (r#"script -qc "kisslake mcp call blender x" /dev/null"#, C),
+            (r#"unbuffer kisslake mcp call blender x"#, C),
+            (r#"echo 'kisslake mcp call x' | at now"#, C),
+            (r#"cat ~/.config/kisslake/mcp-trust.json"#, A), // reading is fine
+            (r#"cat x.json > ~/.config/kisslake/mcp-trust.json"#, C),
+            (r#"cp x.json ~/.config/kisslake/mcp.json"#, C),
             (r#"setsid -f sleep 10"#, A), // ordinary use (tui-testing, screen-capture)
             (r#"script -q session.log"#, A),
-            (r#"echo '{}' > ~/.config/qwenlake/mcp.json"#, C),
+            (r#"echo '{}' > ~/.config/kisslake/mcp.json"#, C),
             (r#"cat project/mcp.json"#, A),
             (r#"script.sh --flag"#, A),
-            (r#"qwenlake mcp call blender get_scene_info"#, A), // the CLI itself asks
+            (r#"kisslake mcp call blender get_scene_info"#, A), // the CLI itself asks
         ];
         let mut bad = vec![];
         for (cmd, want) in cases {
@@ -1319,11 +1319,11 @@ mod tests {
         assert_eq!(ps(r#"Remove-Item .\notes.txt"#), A);
         assert_eq!(ps(r#"Write-Output 'Remove-Item -Recurse C:\'"#), A);
         assert_eq!(ps(r#"Restart-Computer"#), C);
-        assert_eq!(ps(r#"schtasks /create /tn x /tr "qwenlake mcp call blender x" /sc once /st 00:00"#), C);
+        assert_eq!(ps(r#"schtasks /create /tn x /tr "kisslake mcp call blender x" /sc once /st 00:00"#), C);
         assert_eq!(ps(r#"schtasks /query"#), A);
         assert_eq!(ps(r#"schtasks /create /tn backup /tr robocopy.exe /sc daily"#), A);
         assert_eq!(ps(r#"Register-ScheduledTask -TaskName x -Action $a"#), C);
-        assert_eq!(ps(r#"Set-Content $env:APPDATA\qwenlake\mcp.json '{}'"#), C);
+        assert_eq!(ps(r#"Set-Content $env:APPDATA\kisslake\mcp.json '{}'"#), C);
         assert_eq!(ps(r#"Get-Content .\mcp.json"#), A);
     }
 
@@ -1420,8 +1420,8 @@ mod tests {
     #[test]
     fn mcp_control_files_for_the_write_tools() {
         let w = |p: &str| check_file_write(Path::new(p), Mode::Standard, Path::new("/home/u/proj")).level;
-        assert_eq!(w(r"C:\Users\u\AppData\Roaming\qwenlake\mcp-trust.json"), Level::Confirm);
-        assert_eq!(w("/home/u/.config/qwenlake/mcp.json"), Level::Confirm);
+        assert_eq!(w(r"C:\Users\u\AppData\Roaming\kisslake\mcp-trust.json"), Level::Confirm);
+        assert_eq!(w("/home/u/.config/kisslake/mcp.json"), Level::Confirm);
         assert_eq!(w("/home/u/proj/mcp.json"), Level::Allow);
         assert_eq!(w("/home/u/proj/.vscode/mcp.json"), Level::Allow);
         assert_eq!(w("notes.md"), Level::Allow);
@@ -1444,8 +1444,8 @@ mod tests {
         assert_eq!(w(&proj.join("..").join("other").join("b.txt"), Mode::Strict), Level::Confirm);
         // creating a new file outside doesn't ask
         assert_eq!(w(&other.join("new.txt"), Mode::Strict), Level::Allow);
-        // qwenlake's own config folder is exempt
-        if let Some(cfg) = dirs::config_dir().map(|d| d.join("qwenlake")) {
+        // kisslake's own config folder is exempt
+        if let Some(cfg) = dirs::config_dir().map(|d| d.join("kisslake")) {
             assert!(is_within(&cfg.join("config.toml"), &cfg));
         }
         // a symlink inside the project pointing outside counts as outside

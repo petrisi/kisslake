@@ -2,9 +2,9 @@
 #   expect = ["skill"]   a hint is useful (any listed skill counts as correct)
 #   expect = []          no hint should be shown
 #   optional = true      either is acceptable (not counted as a miss or a false hint)
-# The first block paraphrases real qwenlake sessions (personal details removed); the second adds
+# The first block paraphrases real kisslake sessions (personal details removed); the second adds
 # generic requests and clear skill requests. Results depend on the installed skill library
-# (built-in + packs): run `qwenlake eval hints` after `qwenlake skill sync`.
+# (built-in + packs): run `kisslake eval hints` after `kisslake skill sync`.
 
 # --- from real sessions (sanitised)
 [[case]]

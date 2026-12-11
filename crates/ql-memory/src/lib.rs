@@ -27,8 +27,8 @@ pub struct Paths {
 
 impl Paths {
     pub fn new(knowledge: Option<PathBuf>, sessions: Option<PathBuf>) -> Self {
-        let data = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(".")).join("qwenlake");
-        let cache = dirs::cache_dir().unwrap_or_else(|| data.clone()).join("qwenlake");
+        let data = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(".")).join("kisslake");
+        let cache = dirs::cache_dir().unwrap_or_else(|| data.clone()).join("kisslake");
         Paths {
             knowledge: knowledge.unwrap_or_else(|| data.join("knowledge")),
             sessions: sessions.unwrap_or_else(|| data.join("sessions")),
@@ -582,7 +582,7 @@ pub fn render_hint(knowledge: &Path, sessions: &[SessionHit], learnings: &[Learn
             }
         }
     }
-    s.push_str("\nMore: qwenlake history show <id> (digest) or --full (transcript).");
+    s.push_str("\nMore: kisslake history show <id> (digest) or --full (transcript).");
     s
 }
 
@@ -614,7 +614,7 @@ pub fn render_results(query: &str, sessions: &[SessionHit], learnings: &[Learnin
                 s.push_str(&format!("  match [{}]: {}\n", h.section, h.snippet.trim()));
             }
         }
-        s.push_str("Open one with: qwenlake history show <id>   (add --full for the transcript)\n");
+        s.push_str("Open one with: kisslake history show <id>   (add --full for the transcript)\n");
     }
     s
 }
@@ -659,7 +659,7 @@ mod tests {
         assert!(s[0].digest);
         assert_eq!(l[0].id, "nas01-abc123");
         let r = render_results("nfs", &s, &l);
-        assert!(r.contains("[about host nas01]") && r.contains("qwenlake history show"));
+        assert!(r.contains("[about host nas01]") && r.contains("kisslake history show"));
         assert_eq!(m.refresh().unwrap().updated, 0, "nothing changed");
 
         // needs-digest: s1 covered, s2 not

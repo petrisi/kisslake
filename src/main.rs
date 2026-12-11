@@ -15,9 +15,9 @@ use std::sync::Arc;
 
 #[derive(Parser)]
 #[command(
-    name = "qwenlake",
-    version = env!("QWENLAKE_VERSION"),
-    long_version = concat!(env!("QWENLAKE_VERSION"), "\ntarget:  ", env!("QWENLAKE_TARGET"), "\nprofile: ", env!("QWENLAKE_PROFILE")),
+    name = "kisslake",
+    version = env!("KISSLAKE_VERSION"),
+    long_version = concat!(env!("KISSLAKE_VERSION"), "\ntarget:  ", env!("KISSLAKE_TARGET"), "\nprofile: ", env!("KISSLAKE_PROFILE")),
     about = "Local-model agent harness"
 )]
 struct Cli {
@@ -36,7 +36,7 @@ struct Cli {
     /// Continue the most recent session started in this directory.
     #[arg(long, short = 'c')]
     r#continue: bool,
-    /// Resume a session by id (prefix is enough; see `qwenlake sessions`).
+    /// Resume a session by id (prefix is enough; see `kisslake sessions`).
     #[arg(long, short = 'r', value_name = "ID")]
     resume: Option<String>,
     /// Optional agent name stored in the session metadata.
@@ -96,7 +96,7 @@ enum Cmd {
     },
     /// Use an MCP server for a task: list its tools, call one, disconnect (servers in mcp.json).
     Mcp {
-        /// Another mcp.json (default: the one in qwenlake's config folder).
+        /// Another mcp.json (default: the one in kisslake's config folder).
         #[arg(long, global = true)]
         config: Option<std::path::PathBuf>,
         #[command(subcommand)]
@@ -137,8 +137,8 @@ impl Settings {
 }
 
 /// Session logs keep everything verbatim (commands, output, anything a command printed), so
-/// qwenlake's data and cache folders are kept private to the user on Unix: `0700` on the
-/// `qwenlake` folder itself makes everything below it (sessions, artifacts, knowledge, history
+/// kisslake's data and cache folders are kept private to the user on Unix: `0700` on the
+/// `kisslake` folder itself makes everything below it (sessions, artifacts, knowledge, history
 /// index) unreachable for other local users, whatever the umask made the files. A missing folder
 /// is created 0700; Windows' per-user folders are private already.
 fn private_data_dirs() {
@@ -147,7 +147,7 @@ fn private_data_dirs() {
         use std::os::unix::fs::PermissionsExt;
         use std::os::unix::fs::DirBuilderExt;
         for base in [dirs::data_local_dir(), dirs::cache_dir()].into_iter().flatten() {
-            let d = base.join("qwenlake");
+            let d = base.join("kisslake");
             if !d.exists() {
                 // First run: create it private (its parents with the usual mode), so nothing
                 // written before the next start is readable by others.
@@ -175,7 +175,7 @@ fn main() -> anyhow::Result<()> {
     // (e.g. a read on a pipe that stays open) would keep the process alive after the UI closed.
     let t = std::time::Instant::now();
     rt.shutdown_timeout(std::time::Duration::from_secs(1));
-    if std::env::var_os("QWENLAKE_DEBUG_SHUTDOWN").is_some() {
+    if std::env::var_os("KISSLAKE_DEBUG_SHUTDOWN").is_some() {
         eprintln!("runtime shutdown took {:?}", t.elapsed());
     }
     res
@@ -200,7 +200,7 @@ async fn real_main() -> anyhow::Result<()> {
     match cli.cmd {
         Some(Cmd::Doctor { probe, models }) => {
             let p = s.provider()?;
-            println!("qwenlake: {}", env!("QWENLAKE_VERSION"));
+            println!("kisslake: {}", env!("KISSLAKE_VERSION"));
             println!("system:   {}", ql_core::platform_summary());
             for (name, e) in config::endpoints(&s.cfg) {
                 println!("endpoint: {name:<8} {} (slots {})", e.url, e.slots.unwrap_or(1));
@@ -283,7 +283,7 @@ async fn real_main() -> anyhow::Result<()> {
             // Each endpoint caps its own in-flight requests (its slots), shared by the agent and its subagents.
             let provider: Arc<dyn Provider> = if cli.mock { Arc::new(MockProvider::default()) } else { Arc::new(s.provider()?) };
             let mut metadata = std::collections::BTreeMap::new();
-            metadata.insert("qwenlake_version".into(), serde_json::json!(env!("QWENLAKE_VERSION")));
+            metadata.insert("kisslake_version".into(), serde_json::json!(env!("KISSLAKE_VERSION")));
             if let Some(n) = cli.name {
                 metadata.insert("agent_name".into(), serde_json::json!(n));
             }

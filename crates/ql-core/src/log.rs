@@ -70,7 +70,7 @@ pub enum Entry {
     },
     ContextEdit { id: String, kind: EditKind, targets: Vec<String>, replacement: String },
     /// The model unloaded a skill; its text stays in the context until an unload is worth a
-    /// cache break (then a `ContextEdit { kind: Unload }` follows). Older qwenlake versions skip
+    /// cache break (then a `ContextEdit { kind: Unload }` follows). Older kisslake versions skip
     /// this line, which only loses the pending unload.
     UnloadRequested {
         id: String,
@@ -88,7 +88,7 @@ pub enum Entry {
         /// When the response arrived (absent in logs before 0.1.4).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         ts: Option<DateTime<Utc>>,
-        /// Cached prompt tokens qwenlake expected for this request (the previous request's prompt
+        /// Cached prompt tokens kisslake expected for this request (the previous request's prompt
         /// while the cache should be warm, else 0): compare with `usage.cached_tokens`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         expected_cached: Option<u64>,
@@ -142,7 +142,7 @@ impl SessionLog {
         let mut opts = std::fs::OpenOptions::new();
         opts.create(true).append(true);
         // Verbatim commands and output: readable by the user only (also when sessions_dir is
-        // outside qwenlake's private data folder).
+        // outside kisslake's private data folder).
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut opts, 0o600);
         let file = opts.open(&path)?;
@@ -154,7 +154,7 @@ impl SessionLog {
         let entries = crate::sessions::load_entries(path)?;
         let id = match entries.first() {
             Some(Entry::SessionStart { id, .. }) => id.clone(),
-            _ => return Err(std::io::Error::other("not a qwenlake session (missing session_start)")),
+            _ => return Err(std::io::Error::other("not a kisslake session (missing session_start)")),
         };
         let file = std::fs::OpenOptions::new().append(true).open(path)?;
         Ok(Self { id, entries, file: Some(file), path: Some(path.to_path_buf()) })
@@ -170,9 +170,9 @@ impl SessionLog {
     }
 }
 
-/// Prefix of every user-role message qwenlake itself inserts (hints, job results, compaction
+/// Prefix of every user-role message kisslake itself inserts (hints, job results, compaction
 /// summaries, notices): the model must never take them for the user speaking.
-pub const NOTICE: &str = "[qwenlake notice, not from the user]";
+pub const NOTICE: &str = "[kisslake notice, not from the user]";
 
 /// Project log entries into the message list sent to the model.
 ///

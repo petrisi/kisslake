@@ -1,7 +1,7 @@
 //! Trusted servers (by name and identity) and pinned tool definitions.
 //!
-//! Stored in `<config dir>/qwenlake/mcp-trust.json`. Writing this file is guarded by the shell
-//! safeguard (the agent must not trust servers by editing it); `qwenlake mcp trust` asks first.
+//! Stored in `<config dir>/kisslake/mcp-trust.json`. Writing this file is guarded by the shell
+//! safeguard (the agent must not trust servers by editing it); `kisslake mcp trust` asks first.
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -20,7 +20,7 @@ pub struct TrustFile {
 }
 
 /// The trust file. Not overridable by environment variables: on Unix the home folder comes from
-/// the user database, not $HOME/$XDG_CONFIG_HOME, so `XDG_CONFIG_HOME=/tmp/x qwenlake mcp …`
+/// the user database, not $HOME/$XDG_CONFIG_HOME, so `XDG_CONFIG_HOME=/tmp/x kisslake mcp …`
 /// can't point it at a forged file. (Windows: the known-folder API, not %APPDATA%.)
 pub fn default_path() -> Option<PathBuf> {
     #[cfg(windows)]
@@ -29,7 +29,7 @@ pub fn default_path() -> Option<PathBuf> {
     let base = passwd_home().map(|h| h.join("Library").join("Application Support"));
     #[cfg(all(unix, not(target_os = "macos")))]
     let base = passwd_home().map(|h| h.join(".config"));
-    base.map(|d| d.join("qwenlake").join("mcp-trust.json"))
+    base.map(|d| d.join("kisslake").join("mcp-trust.json"))
 }
 
 #[cfg(unix)]
