@@ -123,12 +123,6 @@ pub struct App {
     pub exiting: bool,
     pub exited: bool,
     /// Voice action requested by a key or command (handled by the UI loop).
-    pub voice_action: Option<crate::voice::Action>,
-    pub voice_status: String,
-    /// Token Plan quota label (from the QwenCloud CLI), empty when unavailable.
-    pub quota: String,
-    /// Ask the UI loop to re-read the quota (e.g. after a quota error).
-    pub quota_refresh: bool,
     jobs: std::collections::BTreeMap<u32, ql_core::jobs::JobInfo>,
     /// Images to send with the next message.
     attachments: Vec<String>,
@@ -148,11 +142,6 @@ pub struct App {
     pub resume_request: Option<std::path::PathBuf>,
     /// Side pane shows background jobs instead of a tool call.
     side_jobs: bool,
-    /// Text of the current assistant message and the last finished answer of this turn.
-    cur_msg: String,
-    last_answer: String,
-    /// Set when an agent turn ends: its final answer (for spoken replies / voice mode).
-    pub turn_done: Option<String>,
     /// Commands waiting for the user's approval (safeguard); the front one is shown.
     approvals: std::collections::VecDeque<ql_core::safety::ApprovalRequest>,
     /// When the front prompt appeared: keys in the first moment are ignored (typing-ahead guard).
@@ -206,10 +195,6 @@ impl App {
             quit: false,
             exiting: false,
             exited: false,
-            voice_action: None,
-            voice_status: String::new(),
-            quota: String::new(),
-            quota_refresh: false,
             jobs: Default::default(),
             attachments: vec![],
             exit_skip_sent: false,
@@ -220,9 +205,6 @@ impl App {
             paths: None,
             resume_request: None,
             side_jobs: false,
-            cur_msg: String::new(),
-            last_answer: String::new(),
-            turn_done: None,
             approvals: Default::default(),
             approval_shown: None,
         }
@@ -250,18 +232,6 @@ impl App {
             let _ = req.respond.send(d);
             self.approval_shown = (!self.approvals.is_empty()).then(Instant::now);
         }
-    }
-
-    pub fn error(&mut self, text: impl Into<String>) {
-        self.items.push(Item::Error(text.into()));
-    }
-
-    /// Append dictated text to the input box (the user reviews and sends it).
-    pub fn insert_dictation(&mut self, text: &str) {
-        if !self.editor.is_empty() && !self.editor.text().ends_with(' ') {
-            self.editor.insert_char(' ');
-        }
-        self.editor.insert_str(text);
     }
 
     pub fn on_tick(&mut self) {
@@ -294,9 +264,6 @@ impl App {
                 }
             }
             Event::State(s) => {
-                if s == AgentState::Idle && self.state != AgentState::Idle && !self.last_answer.is_empty() {
-                    self.turn_done = Some(std::mem::take(&mut self.last_answer));
-                }
                 self.state = s;
             }
             Event::UserMessage { text, source: UserSource::Job, .. } => {
@@ -310,18 +277,11 @@ impl App {
                 Some(Item::Reasoning(r)) => r.push_str(&d),
                 _ => self.items.push(Item::Reasoning(d)),
             },
-            Event::TextDelta(d) => match {
-                self.cur_msg.push_str(&d);
-                self.items.last_mut()
-            } {
+            Event::TextDelta(d) => match self.items.last_mut() {
                 Some(Item::Assistant(t)) => t.push_str(&d),
                 _ => self.items.push(Item::Assistant(d)),
             },
             Event::AssistantDone { interrupted } => {
-                let m = std::mem::take(&mut self.cur_msg);
-                if !m.trim().is_empty() && !interrupted {
-                    self.last_answer = m;
-                }
                 if interrupted {
                     self.items.push(Item::Notice("⏹ interrupted".into()));
                 }
@@ -388,12 +348,7 @@ impl App {
                     self.items.push(Item::Notice(n))
                 }
             }
-            Event::Error(e) => {
-                if e.contains("quota") {
-                    self.quota_refresh = true;
-                }
-                self.items.push(Item::Error(e))
-            }
+            Event::Error(e) => self.items.push(Item::Error(e)),
             Event::Exited => self.exited = true,
             Event::JobUpdate(j) => {
                 if j.status == ql_core::jobs::JobStatus::Running && !self.jobs.contains_key(&j.id) {
@@ -641,10 +596,7 @@ impl App {
                 }
             }
             KeyCode::Char('v') if alt => self.paste_clipboard_image(),
-            KeyCode::F(4) => self.voice_action = Some(crate::voice::Action::ToggleDictation),
-            KeyCode::F(6) => self.voice_action = Some(crate::voice::Action::ToggleRealtime),
             KeyCode::Esc => {
-                self.voice_action = Some(crate::voice::Action::StopAudio);
                 if self.busy() {
                     self.send(Command::Cancel);
                 } else if self.browsing {
@@ -1006,9 +958,6 @@ impl App {
                 self.attachments.clear();
                 self.items.push(Item::Notice("attachments removed".into()));
             }
-            "voice" => self.voice_action = Some(crate::voice::Action::ToggleRealtime),
-            "speak" => self.voice_action = Some(crate::voice::Action::ToggleSpeak),
-            "dictate" => self.voice_action = Some(crate::voice::Action::ToggleDictation),
             "compact" => {
                 let focus: Vec<&str> = parts.collect();
                 self.send(Command::Compact((!focus.is_empty()).then(|| focus.join(" "))));
@@ -1020,8 +969,7 @@ impl App {
                  Alt+↑/↓ browse tool calls (Esc stops browsing) · Ctrl+O expand/collapse the selected call · \
                  Ctrl+C clear/cancel/quit (twice). Input: !cmd runs a shell command in the project directory; its output \
                  is added to the agent's context. Learnings: /learnings to review facts proposed from session digests. Sessions: /sessions to browse, switch or reuse earlier work. Images: @path in a message, drag a file in, or Alt+V / /paste from the clipboard (/detach clears). \
-                 Jobs: F3 view · /jobs · /jobs cancel N. Voice: F4 dictate (press again to stop) · /speak read replies aloud · \
-                 /voice or F6 talk with the agent (realtime). Commands: /model [id] · /compact [focus] · /clear · /quit"
+                 Jobs: F3 view · /jobs · /jobs cancel N. Commands: /model [id] · /compact [focus] · /clear · /quit"
                     .into(),
             )),
             other => self.items.push(Item::Error(format!("unknown command /{other} (try /help)"))),
@@ -1580,14 +1528,6 @@ impl App {
             AgentState::Compacting => (format!("{spin} compacting context"), REASON),
             AgentState::Digesting => (format!("{spin} writing session digest… (Ctrl+C to skip)"), REASON),
         };
-        let hour = chrono::Utc::now().format("%H").to_string().parse::<u32>().unwrap_or(0);
-        let night = models::is_night_utc(hour);
-        let disc = models::lookup(&self.model).map(|m| m.night_discount).filter(|d| *d > 0);
-        let night_tag = match (night, disc) {
-            (true, Some(d)) => format!(" ☾ −{d}% "),
-            (true, None) => " ☾ ".into(),
-            _ => String::new(),
-        };
         let u = &self.usage_total;
         let ctx = if self.ctx_limit > 0 {
             let pct = (self.ctx_used * 100 / self.ctx_limit).min(100);
@@ -1599,13 +1539,11 @@ impl App {
             Span::raw("")
         };
         let left = vec![
-            Span::styled(" qwenlake ", Style::default().fg(Color::Black).bg(ACCENT).add_modifier(Modifier::BOLD)),
+            Span::styled(" kisslake ", Style::default().fg(Color::Black).bg(ACCENT).add_modifier(Modifier::BOLD)),
             Span::styled(format!(" {} ", self.model), Style::default().fg(ACCENT)),
             Span::styled(format!("· {} ", self.provider), Style::default().fg(DIM)),
             Span::styled(format!(" {state} "), Style::default().fg(color).add_modifier(Modifier::BOLD)),
-            Span::styled(night_tag, Style::default().fg(REASON)),
             ctx,
-            Span::styled(if self.voice_status.is_empty() { String::new() } else { format!(" {} ", self.voice_status) }, Style::default().fg(ERR).add_modifier(Modifier::BOLD)),
             Span::styled(
                 if self.skills_loaded.is_empty() {
                     String::new()
@@ -1619,20 +1557,19 @@ impl App {
             ),
         ];
         let quit_hint = if self.quit_armed.is_some() { " press Ctrl+C again to quit " } else { "" };
-        let quota = if self.quota.is_empty() { String::new() } else { format!("{} · ", self.quota) };
         let running = self.jobs.values().filter(|j| j.status == ql_core::jobs::JobStatus::Running).count();
-        let quota = if running > 0 { format!("⚙ {running} job{} · {quota}", if running == 1 { "" } else { "s" }) } else { quota };
+        let jobs = if running > 0 { format!("⚙ {running} job{} · ", if running == 1 { "" } else { "s" }) } else { String::new() };
         // The left side up to the state must stay readable; drop right-side details (session id,
-        // token counts, quota) as the terminal gets narrower. The quit hint is never dropped.
-        // name, model, provider, state, night tag, context meter
-        let essential: usize = left.iter().take(6).map(|s| s.content.chars().count()).sum::<usize>() + 1;
+        // token counts, jobs) as the terminal gets narrower. The quit hint is never dropped.
+        // name, model, provider, state, context meter
+        let essential: usize = left.iter().take(5).map(|s| s.content.chars().count()).sum::<usize>() + 1;
         let avail = (area.width as usize).saturating_sub(essential);
         let tokens = format!("in {} (cached {}) · out {}", fmt_k(u.prompt_tokens), fmt_k(u.cached_tokens), fmt_k(u.completion_tokens));
-        let quota_only = quota.trim_end_matches(" · ").to_string();
+        let jobs_only = jobs.trim_end_matches(" · ").to_string();
         let right = [
-            format!("{quit_hint} {quota}{tokens} · {} ", &self.session),
-            format!("{quit_hint} {quota}{tokens} "),
-            format!("{quit_hint} {quota_only} "),
+            format!("{quit_hint} {jobs}{tokens} · {} ", &self.session),
+            format!("{quit_hint} {jobs}{tokens} "),
+            format!("{quit_hint} {jobs_only} "),
             format!("{quit_hint} "),
         ]
         .into_iter()
@@ -1930,31 +1867,6 @@ mod tests {
     }
 
     #[test]
-    fn voice_plumbing_turn_answer_keys_and_dictation() {
-        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
-        let mut app = App::new(tx, "qwen4-max".into(), "mock".into());
-        app.on_core(Event::UserMessage { text: "check disk".into(), source: UserSource::Typed, images: vec![] });
-        app.on_core(Event::State(AgentState::Responding));
-        app.on_core(Event::TextDelta("Running df.".into()));
-        app.on_core(Event::AssistantDone { interrupted: false });
-        app.on_core(Event::State(AgentState::RunningTool("shell".into())));
-        app.on_core(Event::TextDelta("You have 180 GB free.".into()));
-        app.on_core(Event::AssistantDone { interrupted: false });
-        assert!(app.turn_done.is_none(), "turn not finished yet");
-        app.on_core(Event::State(AgentState::Idle));
-        assert_eq!(app.turn_done.take().as_deref(), Some("You have 180 GB free."));
-
-        app.on_term(key(KeyCode::F(4)));
-        assert_eq!(app.voice_action.take(), Some(crate::voice::Action::ToggleDictation));
-        type_str(&mut app, "/voice");
-        app.on_term(key(KeyCode::Enter));
-        assert_eq!(app.voice_action.take(), Some(crate::voice::Action::ToggleRealtime));
-        type_str(&mut app, "please");
-        app.insert_dictation("list the files");
-        assert_eq!(app.editor.text(), "please list the files");
-    }
-
-    #[test]
     fn approval_prompt_is_modal_and_answers() {
         let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
         let mut app = App::new(tx, "qwen4-max".into(), "mock".into());
@@ -2148,7 +2060,6 @@ mod tests {
     fn status_bar_never_hides_the_state() {
         let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
         let mut app = App::new(tx, "qwen4-max".into(), "mock".into());
-        app.quota = "credits 31% left · resets 12-08 18:00".into();
         for width in [70u16, 90, 120, 200] {
             let mut term = Terminal::new(TestBackend::new(width, 20)).unwrap();
             term.draw(|f| app.draw(f)).unwrap();
@@ -2156,8 +2067,5 @@ mod tests {
             let status = sc.lines().last().unwrap_or("");
             assert!(status.contains("ready"), "width {width}: {status}");
         }
-        let mut term = Terminal::new(TestBackend::new(200, 20)).unwrap();
-        term.draw(|f| app.draw(f)).unwrap();
-        assert!(screen(&term).contains("credits 31% left"), "wide terminals still show the quota");
     }
 }

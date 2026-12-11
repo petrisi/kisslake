@@ -159,11 +159,11 @@ mod tests {
         assert_eq!(content_words("proceed as proposed"), 2);
         assert!(content_words("resize all images in this folder to 1600 px wide") >= 4);
         let lib = Library::load(ql_skills::builtin::BUILTIN, &[]);
-        assert_eq!(named_skills(&lib, "Review and test the web-search skill, write a report"), vec!["web-search"]);
-        assert_eq!(named_skills(&lib, "load the web search skill"), vec!["web-search"]);
-        assert!(named_skills(&lib, "search the web for news").is_empty(), "plain words are not a skill name");
-        let (names, why) = select(&lib, "test the image-generation skill", None, &[], &[], 0.5, &HintConfig::default());
-        assert_eq!((names, why), (vec!["image-generation".to_string()], Reason::Named));
+        assert_eq!(named_skills(&lib, "Review and test the session-memory skill, write a report"), vec!["session-memory"]);
+        assert_eq!(named_skills(&lib, "load the session memory skill"), vec!["session-memory"]);
+        assert!(named_skills(&lib, "remember what we did last time").is_empty(), "plain words are not a skill name");
+        let (names, why) = select(&lib, "test the skill-authoring skill", None, &[], &[], 0.5, &HintConfig::default());
+        assert_eq!((names, why), (vec!["skill-authoring".to_string()], Reason::Named));
         let (names, why) = select(&lib, "apply it", None, &[], &[], 0.5, &HintConfig::default());
         assert!(names.is_empty() && why == Reason::TooShort);
     }

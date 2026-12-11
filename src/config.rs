@@ -33,12 +33,6 @@ pub const SAMPLE: &str = r#"# qwenlake configuration
 # history_hint_min_similarity = 0.79
 # subagents = true               # enable the agent tool (model: registry role "subagent")
 # subagent_max_steps = 40        # model calls per subagent before it must report
-# voice = true                   # F4 dictation, /speak, /voice realtime mode
-# voice_language = "en"          # speech recognition language hint
-# tts_voice = "longanlingxin"    # spoken replies (longanlufeng = male)
-# realtime_voice = "longanqian"  # voice mode (longanlingxin, longanlingxi, longanxiaoxin, longanlufeng)
-# voice_full_duplex = false      # keep the mic open while speaking (use headphones)
-# voice_turn_detection = "server_vad"   # or smart_turn_v2
 # safety = "standard"            # command safeguard: standard | strict | off
 # safety_allow = ["rm -rf /scratch/*"]   # commands (glob) the safeguard always allows
 # safety_confirm = ["terraform destroy*", "kubectl delete namespace*"]   # always ask first
@@ -79,12 +73,6 @@ pub struct Config {
     pub registry_url: Option<String>,
     pub subagents: Option<bool>,
     pub subagent_max_steps: Option<usize>,
-    pub voice: Option<bool>,
-    pub voice_language: Option<String>,
-    pub tts_voice: Option<String>,
-    pub realtime_voice: Option<String>,
-    pub voice_full_duplex: Option<bool>,
-    pub voice_turn_detection: Option<String>,
     pub safety: Option<String>,
     pub safety_allow: Option<Vec<String>>,
     pub safety_confirm: Option<Vec<String>>,

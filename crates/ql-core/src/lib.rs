@@ -2427,9 +2427,9 @@ mod tests {
         let p = Arc::new(MockProvider { delay: Duration::from_millis(1) });
         let mut h = spawn(p, c);
         let hints = |evs: &[Event]| evs.iter().filter_map(|e| if let Event::SkillHint(n) = e { Some(n.clone()) } else { None }).collect::<Vec<_>>();
-        h.commands.send(Command::Submit("please review the web-search skill".into())).unwrap();
+        h.commands.send(Command::Submit("please review the session-memory skill".into())).unwrap();
         let evs = collect_until_idle(&mut h, 1).await;
-        assert_eq!(hints(&evs), vec![vec!["web-search".to_string()]]);
+        assert_eq!(hints(&evs), vec![vec!["session-memory".to_string()]]);
         h.commands.send(Command::Submit("apply it".into())).unwrap();
         let evs = collect_until_idle(&mut h, 0).await;
         assert!(hints(&evs).is_empty(), "no hint for a short follow-up");
