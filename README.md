@@ -41,8 +41,7 @@ The built-in registry (`crates/ql-provider/registry.toml`) maps roles to models:
 
 | Role | Model | Endpoint |
 |---|---|---|
-| main, compact, subagent (with vision) | `qwen3.8-27b` | llama |
-| digest, utility | `qwen3.5-9b-mid-ctx:latest` | ollama |
+| main, compact, subagent, digest (with vision) | `qwen3.8-27b` | llama |
 | embed | `bge-m3:latest` | ollama |
 | image (`kisslake gen image [--image]`) | `flux2-klein-4b` | image (lake-image-service; key in `IMAGE_SERVICE_TOKEN`) |
 
