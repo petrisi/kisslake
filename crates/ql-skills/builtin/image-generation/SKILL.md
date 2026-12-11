@@ -12,8 +12,8 @@ kisslake gen image "<prompt>" [--size 1024x1024] [--seed 42] [--negative "<what 
 ```
 
 - Prints `[artifact] <path>` for the saved PNG; the user sees it inline.
-- Takes about 10 s, up to about 40 s when the model has to load first. Use a shell timeout of
-  300 s.
+- Takes 30-60 s per image (measured 2026-12-11). Use a shell timeout of 300 s, and tell the user
+  it is working when you start it.
 - One image per call. For variations, run it again with another `--seed`.
 - Sizes are multiples of 64 between 256 and 2048: `1024x1024` (default), `1344x768`
   (landscape), `768x1344` (portrait).

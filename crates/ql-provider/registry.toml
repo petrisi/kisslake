@@ -40,7 +40,7 @@ id = "flux-schnell"
 endpoint = "image"
 context = 0
 thinking = "none"
-notes = "Image generation (kisslake gen image): FLUX.1-schnell on lake-image-service, RTX 3090. ~10 s warm at 1024x1024, cold start +10-20 s. Apache-2.0."
+notes = "Image generation (kisslake gen image): FLUX.1-schnell on lake-image-service, RTX 3090. Measured 2026-12-11 at 1024x1024: 53 s cold, 27-40 s back to back. Apache-2.0."
 
 [roles]
 main = "qwen3.8-27b"
