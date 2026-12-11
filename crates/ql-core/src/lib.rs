@@ -1187,9 +1187,8 @@ impl Agent {
         self.emit(Event::State(AgentState::Compacting));
         let transcript = compact::transcript(&self.log.entries, plan.split);
         let users = compact::user_messages(&self.log.entries, plan.split, 24_000);
-        let hour = chrono::Utc::now().format("%H").to_string().parse().unwrap_or(0);
         let reg = models::registry();
-        let model = reg.role("compact", hour).or_else(|| reg.role("digest", hour)).unwrap_or(&self.cfg.model).to_string();
+        let model = reg.role("compact").or_else(|| reg.role("digest")).unwrap_or(&self.cfg.model).to_string();
         let mut system = compact::SYSTEM.to_string();
         if let Some(f) = focus.as_ref().filter(|f| !f.trim().is_empty()) {
             system.push_str(&format!("\n\nThe user asked this compaction to focus on: {f}"));

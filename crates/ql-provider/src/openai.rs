@@ -1,4 +1,4 @@
-//! OpenAI-compatible chat completions client (QwenCloud `/compatible-mode/v1`).
+//! OpenAI-compatible chat completions client (llama-server, Ollama `/v1`).
 
 use crate::sse::SseParser;
 use crate::{ChatRequest, Provider, ProviderError, StreamEvent, Usage};
@@ -7,35 +7,35 @@ use serde_json::Value;
 use std::time::Duration;
 use tokio::sync::mpsc;
 
-pub const TOKEN_PLAN_BASE: &str = "https://token-plan.maas.qwencloudapi.com/compatible-mode/v1";
-
 #[derive(Clone)]
 pub struct OpenAiProvider {
     client: reqwest::Client,
+    name: String,
     base_url: String,
+    /// Bearer token; empty for local servers without auth.
     api_key: String,
 }
 
 impl OpenAiProvider {
-    pub fn new(base_url: impl Into<String>, api_key: impl Into<String>) -> Result<Self, ProviderError> {
+    pub fn new(name: impl Into<String>, base_url: impl Into<String>, api_key: impl Into<String>) -> Result<Self, ProviderError> {
         let client = reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(15))
             .read_timeout(Duration::from_secs(300))
-            .user_agent(concat!("qwenlake/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("kisslake/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(|e| ProviderError::Config(e.to_string()))?;
-        Ok(Self { client, base_url: base_url.into().trim_end_matches('/').to_string(), api_key: api_key.into() })
+        Ok(Self { client, name: name.into(), base_url: base_url.into().trim_end_matches('/').to_string(), api_key: api_key.into() })
     }
 
     async fn open(&self, body: &Value) -> Result<reqwest::Response, ProviderError> {
         let url = format!("{}/chat/completions", self.base_url);
         let mut attempt = 0u32;
         loop {
-            let res = self
-                .client
-                .post(&url)
-                .bearer_auth(&self.api_key)
-                .json(body)
+            let mut rb = self.client.post(&url).json(body);
+            if !self.api_key.is_empty() {
+                rb = rb.bearer_auth(&self.api_key);
+            }
+            let res = rb
                 .send()
                 .await
                 .map_err(|e| ProviderError::Network(e.to_string()));
@@ -67,7 +67,6 @@ pub fn classify_error(status: u16, body: &str) -> ProviderError {
         .unwrap_or(body)
         .to_string();
     match status {
-        429 if code.contains("insufficient_quota") || msg.contains("insufficient_quota") => ProviderError::Quota(msg),
         429 => ProviderError::RateLimited(msg),
         _ => ProviderError::Http { status, body: if code.is_empty() { msg } else { format!("{code}: {msg}") } },
     }
@@ -82,7 +81,8 @@ pub fn parse_chunk(data: &str) -> Result<Vec<StreamEvent>, ProviderError> {
     let mut out = Vec::new();
     if let Some(choice) = v.pointer("/choices/0") {
         let delta = &choice["delta"];
-        if let Some(r) = delta.get("reasoning_content").and_then(|x| x.as_str()) {
+        // llama-server: reasoning_content; Ollama: reasoning.
+        if let Some(r) = delta.get("reasoning_content").or_else(|| delta.get("reasoning")).and_then(|x| x.as_str()) {
             if !r.is_empty() {
                 out.push(StreamEvent::ReasoningDelta(r.to_string()));
             }
@@ -120,7 +120,7 @@ pub fn parse_chunk(data: &str) -> Result<Vec<StreamEvent>, ProviderError> {
 
 impl Provider for OpenAiProvider {
     fn name(&self) -> &str {
-        "qwencloud"
+        &self.name
     }
 
     fn stream_chat(&self, req: ChatRequest) -> mpsc::Receiver<Result<StreamEvent, ProviderError>> {
@@ -194,8 +194,13 @@ mod tests {
     }
 
     #[test]
+    fn ollama_reasoning_field() {
+        let ev = parse_chunk(r#"{"choices":[{"delta":{"reasoning":"hmm"},"index":0}]}"#).unwrap();
+        assert_eq!(ev, vec![StreamEvent::ReasoningDelta("hmm".into())]);
+    }
+
+    #[test]
     fn classifies_429s() {
-        assert!(matches!(classify_error(429, r#"{"error":{"code":"insufficient_quota","message":"x"}}"#), ProviderError::Quota(_)));
         assert!(matches!(classify_error(429, r#"{"error":{"message":"Requests rate limit exceeded"}}"#), ProviderError::RateLimited(_)));
     }
 }

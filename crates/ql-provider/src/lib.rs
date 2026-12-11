@@ -1,9 +1,10 @@
-//! QwenCloud provider: OpenAI-compatible chat completions (streaming), plus a mock provider.
+//! Model providers: OpenAI-compatible chat completions (streaming), a router by model id, and a mock.
 
 pub mod limit;
 pub mod mock;
 pub mod models;
 pub mod openai;
+pub mod router;
 pub mod sse;
 pub mod types;
 
@@ -20,8 +21,6 @@ pub trait Provider: Send + Sync {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ProviderError {
-    #[error("quota exhausted: {0}")]
-    Quota(String),
     #[error("rate limited: {0}")]
     RateLimited(String),
     #[error("HTTP {status}: {body}")]

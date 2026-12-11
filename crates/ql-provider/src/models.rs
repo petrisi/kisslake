@@ -19,6 +19,9 @@ pub enum Thinking {
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct ModelInfo {
     pub id: String,
+    /// Name of the endpoint (config `[endpoints]`) that serves this model.
+    #[serde(default = "default_endpoint")]
+    pub endpoint: String,
     #[serde(default)]
     pub vision: bool,
     #[serde(default)]
@@ -37,8 +40,6 @@ pub struct ModelInfo {
     #[serde(default = "yes")]
     pub tool_images: bool,
     #[serde(default)]
-    pub night_discount: u8,
-    #[serde(default)]
     pub notes: String,
 }
 
@@ -46,17 +47,14 @@ fn yes() -> bool {
     true
 }
 
+fn default_endpoint() -> String {
+    "llama".into()
+}
+
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct Meta {
     #[serde(default)]
     pub verified_at: String,
-    #[serde(default)]
-    pub night_window_utc: Option<[u32; 2]>,
-    #[serde(default)]
-    pub night_valid_until: String,
-    /// Ids from `/models` that are not models to use directly (routers etc.); `models refresh` skips them.
-    #[serde(default)]
-    pub ignored_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -75,8 +73,6 @@ pub struct Registry {
     pub models: Vec<ModelInfo>,
     /// role -> model id
     pub roles: BTreeMap<String, String>,
-    pub fallback_roles: BTreeMap<String, String>,
-    pub night_roles: BTreeMap<String, String>,
 }
 
 impl Registry {
@@ -105,36 +101,16 @@ impl Registry {
             .into_iter()
             .map(|t| toml::Value::Table(t).try_into::<ModelInfo>().map_err(|e| e.to_string()))
             .collect::<Result<Vec<_>, _>>()?;
-        let flat = |t: Option<&toml::Value>| -> BTreeMap<String, String> {
-            t.and_then(|v| v.as_table())
-                .map(|t| t.iter().filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string()))).collect())
-                .unwrap_or_default()
-        };
-        Ok(Self {
-            meta,
-            models,
-            roles: flat(Some(&toml::Value::Table(roles.clone()))),
-            fallback_roles: flat(roles.get("fallback")),
-            night_roles: flat(roles.get("night")),
-        })
+        let roles = roles.iter().filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string()))).collect();
+        Ok(Self { meta, models, roles })
     }
 
     pub fn lookup(&self, id: &str) -> Option<&ModelInfo> {
         self.models.iter().find(|m| m.id == id)
     }
 
-    pub fn is_night(&self, hour_utc: u32) -> bool {
-        let [s, e] = self.meta.night_window_utc.unwrap_or([14, 24]);
-        if s <= e { hour_utc >= s && hour_utc < e } else { hour_utc >= s || hour_utc < e }
-    }
-
-    /// Model for a role, honoring `[roles.night]` overrides during the night window.
-    pub fn role(&self, role: &str, hour_utc: u32) -> Option<&str> {
-        if self.is_night(hour_utc) {
-            if let Some(m) = self.night_roles.get(role) {
-                return Some(m);
-            }
-        }
+    /// Model for a role.
+    pub fn role(&self, role: &str) -> Option<&str> {
         self.roles.get(role).map(String::as_str)
     }
 
@@ -176,10 +152,6 @@ pub fn lookup(id: &str) -> Option<&'static ModelInfo> {
     registry().lookup(id)
 }
 
-pub fn is_night_utc(hour_utc: u32) -> bool {
-    registry().is_night(hour_utc)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -187,38 +159,38 @@ mod tests {
     #[test]
     fn builtin_parses_and_roles_resolve() {
         let r = Registry::load(&[]).unwrap();
-        assert!(r.lookup("qwen4-max").unwrap().vision);
-        assert_eq!(r.role("main", 3), Some("qwen4-max"));
-        assert_eq!(r.fallback_roles.get("deep_think").map(String::as_str), Some("deepseek-v4-pro-0813"));
-        assert!(r.is_night(14) && r.is_night(23) && !r.is_night(0) && !r.is_night(13));
+        let main = r.role("main").unwrap();
+        assert_eq!(r.lookup(main).unwrap().endpoint, "llama");
+        for m in r.roles.values() {
+            assert!(r.lookup(m).is_some(), "role model {m} is in the registry");
+        }
     }
 
     #[test]
-    fn overrides_merge_by_id_and_night_roles() {
+    fn overrides_merge_by_id() {
         let user = r#"
             [[model]]
-            id = "qwen4-max"
-            night_discount = 10
+            id = "qwen3.8-27b"
+            context = 131072
             [[model]]
             id = "my-new-model"
-            vision = false
-            [roles.night]
-            deep_think = "deepseek-v4-pro-0813"
+            endpoint = "ollama"
+            [roles]
+            utility = "my-new-model"
         "#;
         let r = Registry::load(&[user]).unwrap();
-        let q = r.lookup("qwen4-max").unwrap();
-        assert_eq!(q.night_discount, 10);
-        assert!(q.vision, "unspecified fields keep built-in values");
-        assert!(r.lookup("my-new-model").is_some());
-        assert_eq!(r.role("deep_think", 15), Some("deepseek-v4-pro-0813"));
-        assert_eq!(r.role("deep_think", 3), Some("qwen4-max"));
-        assert_eq!(r.role("main", 15), Some("qwen4-max"));
+        let q = r.lookup("qwen3.8-27b").unwrap();
+        assert_eq!(q.context, 131072);
+        assert_eq!(q.endpoint, "llama", "unspecified fields keep built-in values");
+        assert_eq!(r.lookup("my-new-model").unwrap().endpoint, "ollama");
+        assert_eq!(r.role("utility"), Some("my-new-model"));
+        assert_eq!(r.role("main"), Some("qwen3.8-27b"));
     }
 
     #[test]
     fn effort_only_when_supported() {
         let r = Registry::load(&[]).unwrap();
-        assert!(r.thinking_extra("qwen4-max", Some("xhigh")).contains_key("reasoning_effort"));
-        assert!(!r.thinking_extra("qwen4-max", Some("medium")).contains_key("reasoning_effort"));
+        assert!(r.thinking_extra("qwen3.8-27b", Some("xhigh")).contains_key("reasoning_effort"));
+        assert!(!r.thinking_extra("qwen3.8-27b", Some("max")).contains_key("reasoning_effort"));
     }
 }

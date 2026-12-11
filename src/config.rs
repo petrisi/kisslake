@@ -4,18 +4,23 @@ use serde::Deserialize;
 use std::path::PathBuf;
 
 pub const SAMPLE: &str = r#"# qwenlake configuration
-# model = "qwen4-max"            # default: registry role "main"
-# effort = "high"                # reasoning effort, sent only if the model supports it
-# base_url = "https://token-plan.maas.qwencloudapi.com/compatible-mode/v1"
-# api_key_env = "QWENLAKE_API_KEY"
+# model = "qwen3.8-27b"          # default: registry role "main"
+# effort = "medium"              # reasoning effort, sent only if the model supports it
+# Model servers (OpenAI-compatible). Each registry model names one by `endpoint`.
+# slots = requests in flight at once (llama-server --parallel).
+# [endpoints.llama]
+# url = "http://localhost:8080/v1"
+# slots = 1
+# [endpoints.ollama]
+# url = "http://localhost:11434/v1"
+# slots = 1
 # shell = "bash"                 # bash | pwsh (default: bash on Linux, pwsh on Windows)
 # sessions_dir = "/path/to/sessions"
-# max_concurrency = 3            # in-flight model requests (Token Plan Standard: 3-4)
 # compact_at = 160000            # auto-compact at this many context tokens (capped at 75% of the model window)
 # keep_recent_tokens = 20000     # recent context kept verbatim after compaction
 # cache_ttl_secs = 1200          # assumed prompt-cache lifetime; pending skill unloads apply after longer pauses
 # parallel_tools = true          # several `qwenlake gen` calls in one reply run at the same time
-# tool_concurrency = 3           # at most this many of them at once (Token Plan media limit)
+# tool_concurrency = 3           # at most this many of them at once
 # skill_dirs = ["~/src/my-skills"]         # user skill libraries (default: <config dir>/skills)
 # skill_packs = ["https://github.com/petrisi/qwenlake-skills"]   # git skill packs (`qwenlake skill sync`)
 # skill_hints = true             # suggest matching skills to the agent when a turn starts
@@ -43,11 +48,9 @@ pub const SAMPLE: &str = r#"# qwenlake configuration
 pub struct Config {
     pub model: Option<String>,
     pub effort: Option<String>,
-    pub base_url: Option<String>,
-    pub api_key_env: Option<String>,
+    pub endpoints: Option<std::collections::BTreeMap<String, Endpoint>>,
     pub shell: Option<String>,
     pub sessions_dir: Option<PathBuf>,
-    pub max_concurrency: Option<usize>,
     pub compact_at: Option<u64>,
     pub keep_recent_tokens: Option<u64>,
     pub cache_ttl_secs: Option<u64>,
@@ -69,13 +72,31 @@ pub struct Config {
     pub embed_model: Option<String>,
     pub skill_hint_min_similarity: Option<f32>,
     pub history_hint_min_similarity: Option<f32>,
-    /// Where `qwenlake models update` fetches the published registry.
-    pub registry_url: Option<String>,
     pub subagents: Option<bool>,
     pub subagent_max_steps: Option<usize>,
     pub safety: Option<String>,
     pub safety_allow: Option<Vec<String>>,
     pub safety_confirm: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Endpoint {
+    pub url: String,
+    /// Requests in flight at once on this server.
+    pub slots: Option<usize>,
+    /// Environment variable holding a bearer token (none for local servers).
+    pub api_key_env: Option<String>,
+}
+
+/// Built-in endpoints, overridden entry by entry by config `[endpoints]`.
+pub fn endpoints(cfg: &Config) -> std::collections::BTreeMap<String, Endpoint> {
+    let mut m = std::collections::BTreeMap::new();
+    for (name, url) in [("llama", "http://localhost:8080/v1"), ("ollama", "http://localhost:11434/v1")] {
+        m.insert(name.to_string(), Endpoint { url: url.into(), slots: None, api_key_env: None });
+    }
+    m.extend(cfg.endpoints.clone().unwrap_or_default());
+    m
 }
 
 pub fn expand_home(p: &str) -> PathBuf {
@@ -132,12 +153,8 @@ pub fn load() -> anyhow::Result<(Config, Vec<String>)> {
         Ok(s) => toml::from_str(&s).map_err(|e| anyhow::anyhow!("{}: {e}", cfg_path.display()))?,
         Err(_) => Config::default(),
     };
-    // Layers: built-in snapshot < downloaded snapshot (`models update`, if newer) < user models.toml.
-    let builtin_date = toml::from_str::<toml::Table>(ql_provider::models::BUILTIN).ok().and_then(|t| t.get("meta")?.get("verified_at")?.as_str().map(String::from)).unwrap_or_default();
-    let downloaded = std::fs::read_to_string(dir.join("registry.toml")).ok().filter(|s| {
-        toml::from_str::<toml::Table>(s).ok().and_then(|t| t.get("meta")?.get("verified_at")?.as_str().map(|d| d > builtin_date.as_str())).unwrap_or(false)
-    });
-    let overrides = downloaded.into_iter().chain(std::fs::read_to_string(dir.join("models.toml")).ok()).collect();
+    // Layers: built-in registry < user models.toml.
+    let overrides = std::fs::read_to_string(dir.join("models.toml")).ok().into_iter().collect();
     Ok((cfg, overrides))
 }
 

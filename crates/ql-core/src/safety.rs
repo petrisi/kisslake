@@ -1214,14 +1214,8 @@ mod tests {
             (r#"kill -9 12345"#, A),
             (r#"rm -rf /scratch/tmp1"#, A), // allowlisted by the test config
             (r#"echo ok > /dev/null"#, A),
-            // generic confirmation rules: built-in (cloud account) and configured
-            (r#"qwencloud billing payment-method bind"#, C),
-            (r#"qwencloud support create --title x"#, C),
-            (r#"sudo qwencloud auth logout"#, C),
+            // configured confirmation rules
             (r#"terraform destroy -auto-approve"#, C),
-            (r#"qwencloud usage summary --format json"#, A),
-            (r#"qwencloud subscription status --plan token --format json"#, A),
-            (r#"qwencloud docs search "rate limits" --format json"#, A),
             (r#"terraform plan"#, A),
             // escapes from the process tree (MCP terminal-prompt fallback) and MCP control files
             (r#"systemd-run --user --pty qwenlake mcp call blender x"#, C),
@@ -1557,22 +1551,6 @@ pub struct SafetyConfig {
     pub confirm: Vec<String>,
 }
 
-/// Built-in confirmation rules: commands that change a cloud account.
-pub const DEFAULT_CONFIRM: &[&str] = &[
-    "qwencloud billing payment-method*",
-    "qwencloud billing limit set*",
-    "qwencloud billing limit update*",
-    "qwencloud subscription * buy*",
-    "qwencloud subscription * purchase*",
-    "qwencloud subscription * renew*",
-    "qwencloud subscription * cancel*",
-    "qwencloud support create*",
-    "qwencloud support reply*",
-    "qwencloud support close*",
-    "qwencloud auth logout*",
-    "qwencloud config set*",
-    "qwencloud config unset*",
-    "qwencloud plugin install*",
-    "qwencloud plugin uninstall*",
-];
+/// Built-in confirmation rules (none yet; configured rules come from `safety_confirm`).
+pub const DEFAULT_CONFIRM: &[&str] = &[];
 

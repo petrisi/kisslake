@@ -60,9 +60,8 @@ pub fn parse(out: &str) -> Option<(String, Vec<String>, String)> {
 
 /// Summarize a session with the `digest` role model and write `<knowledge>/digests/…`.
 pub async fn write(provider: &dyn Provider, info: &SessionInfo, knowledge: &Path) -> Result<DigestResult, String> {
-    let hour = chrono::Utc::now().format("%H").to_string().parse().unwrap_or(0);
     let reg = models::registry();
-    let model = reg.role("digest", hour).unwrap_or("qwen3.8-flash").to_string();
+    let model = reg.role("digest").ok_or("no `digest` role in the model registry")?.to_string();
     let transcript = ql_memory::render_transcript(info, 160_000);
     let req = ChatRequest {
         model: model.clone(),

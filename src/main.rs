@@ -3,14 +3,13 @@ mod doctor;
 mod embedcfg;
 mod historycmd;
 mod mcpcmd;
-mod modelscmd;
 mod skillcmd;
 
 use clap::{Parser, Subcommand};
 use ql_core::{CoreConfig, tools::ShellKind};
 use ql_provider::mock::MockProvider;
 use ql_provider::models::{self, Registry};
-use ql_provider::openai::{OpenAiProvider, TOKEN_PLAN_BASE};
+use ql_provider::openai::OpenAiProvider;
 use ql_provider::Provider;
 use std::sync::Arc;
 
@@ -19,7 +18,7 @@ use std::sync::Arc;
     name = "qwenlake",
     version = env!("QWENLAKE_VERSION"),
     long_version = concat!(env!("QWENLAKE_VERSION"), "\ntarget:  ", env!("QWENLAKE_TARGET"), "\nprofile: ", env!("QWENLAKE_PROFILE")),
-    about = "Interactive agent harness for QwenCloud"
+    about = "Local-model agent harness"
 )]
 struct Cli {
     /// Model id (default: config `model`, else registry role "main").
@@ -28,7 +27,7 @@ struct Cli {
     /// Reasoning effort (low/high/xhigh/max — only sent if the model supports it).
     #[arg(long, global = true)]
     effort: Option<String>,
-    /// Use the offline mock provider instead of QwenCloud.
+    /// Use the offline mock provider instead of the model servers.
     #[arg(long)]
     mock: bool,
     /// Do not write a session log file.
@@ -56,23 +55,6 @@ enum ModelsCmd {
     },
     /// Show local search models and whether they are installed.
     Status,
-    /// Compare the registry with /models and the QwenCloud catalog; --write appends new models to models.toml.
-    Refresh {
-        /// Probe new chat models (streaming, reasoning, tool calls; ≈4 small requests each).
-        #[arg(long)]
-        probe: bool,
-        /// Append entries for new chat models to ~/.config/qwenlake/models.toml.
-        #[arg(long)]
-        write: bool,
-        /// Catalog section: individual or team.
-        #[arg(long, default_value = "individual")]
-        plan: String,
-    },
-    /// Download the published registry snapshot (validated) into registry.toml in the config folder.
-    Update {
-        #[arg(long)]
-        url: Option<String>,
-    },
 }
 
 #[derive(Subcommand)]
@@ -139,13 +121,18 @@ struct Settings {
 }
 
 impl Settings {
-    fn provider(&self) -> anyhow::Result<OpenAiProvider> {
-        let var = self.cfg.api_key_env.clone().unwrap_or_else(|| "QWENLAKE_API_KEY".into());
-        let key = std::env::var(&var).map_err(|_| anyhow::anyhow!("{var} is not set. Export your Token Plan key (sk-sp-…), or run with --mock."))?;
-        Ok(OpenAiProvider::new(self.base_url(), key)?)
-    }
-    fn base_url(&self) -> String {
-        std::env::var("QWENLAKE_BASE_URL").ok().or_else(|| self.cfg.base_url.clone()).unwrap_or_else(|| TOKEN_PLAN_BASE.to_string())
+    /// One client per configured endpoint (each capped at its slots), routed by model id.
+    fn provider(&self) -> anyhow::Result<ql_provider::router::Router> {
+        let mut eps: std::collections::BTreeMap<String, Arc<dyn Provider>> = std::collections::BTreeMap::new();
+        for (name, e) in config::endpoints(&self.cfg) {
+            let key = match &e.api_key_env {
+                Some(var) => std::env::var(var).map_err(|_| anyhow::anyhow!("endpoint {name}: {var} is not set"))?,
+                None => String::new(),
+            };
+            let client: Arc<dyn Provider> = Arc::new(OpenAiProvider::new(name.clone(), e.url, key)?);
+            eps.insert(name, Arc::new(ql_provider::limit::LimitedProvider::new(client, e.slots.unwrap_or(1))));
+        }
+        Ok(ql_provider::router::Router::new(eps, "llama"))
     }
 }
 
@@ -201,13 +188,12 @@ async fn real_main() -> anyhow::Result<()> {
     let refs: Vec<&str> = overrides.iter().map(String::as_str).collect();
     models::init(Registry::load(&refs).map_err(|e| anyhow::anyhow!("model registry: {e}"))?);
     let reg = models::registry();
-    let hour = chrono::Utc::now().format("%H").to_string().parse().unwrap_or(0);
     let model = cli
         .model
         .clone()
         .or_else(|| cfg.model.clone())
-        .or_else(|| reg.role("main", hour).map(String::from))
-        .unwrap_or_else(|| "qwen4-max".into());
+        .or_else(|| reg.role("main").map(String::from))
+        .ok_or_else(|| anyhow::anyhow!("no model: set `model` in config.toml or a `main` role in models.toml"))?;
     let effort = cli.effort.clone().or_else(|| cfg.effort.clone());
     let s = Settings { cfg };
 
@@ -216,9 +202,11 @@ async fn real_main() -> anyhow::Result<()> {
             let p = s.provider()?;
             println!("qwenlake: {}", env!("QWENLAKE_VERSION"));
             println!("system:   {}", ql_core::platform_summary());
-            println!("endpoint: {}", s.base_url());
+            for (name, e) in config::endpoints(&s.cfg) {
+                println!("endpoint: {name:<8} {} (slots {})", e.url, e.slots.unwrap_or(1));
+            }
             if probe {
-                doctor::probe(Arc::new(p), models, s.cfg.max_concurrency.unwrap_or(3)).await
+                doctor::probe(Arc::new(p), models, 1).await
             } else {
                 println!("model:    {model}");
                 doctor::quick(&p, &model).await
@@ -233,14 +221,6 @@ async fn real_main() -> anyhow::Result<()> {
             println!("installed in {}", ql_embed::models::models_dir().display());
             Ok(())
         }
-        Some(Cmd::Models { action: Some(ModelsCmd::Refresh { probe, write, plan }) }) => {
-            let var = s.cfg.api_key_env.clone().unwrap_or_else(|| "QWENLAKE_API_KEY".into());
-            let key = std::env::var(&var).map_err(|_| anyhow::anyhow!("{var} is not set"))?;
-            modelscmd::refresh(&s.base_url(), &key, Arc::new(s.provider()?), &plan, probe, write).await
-        }
-        Some(Cmd::Models { action: Some(ModelsCmd::Update { url }) }) => {
-            modelscmd::update(url.as_deref().or(s.cfg.registry_url.as_deref()).unwrap_or(modelscmd::REGISTRY_URL)).await
-        }
         Some(Cmd::Models { action: Some(ModelsCmd::Status) }) => {
             for m in [ql_embed::models::GRANITE, ql_embed::models::GTE, ql_embed::models::reranker()] {
                 let st = if m.is_installed() { "installed" } else { "not installed" };
@@ -249,22 +229,21 @@ async fn real_main() -> anyhow::Result<()> {
             Ok(())
         }
         Some(Cmd::Models { action: None }) => {
-            println!("registry verified_at {} · night window UTC {:?}", reg.meta.verified_at, reg.meta.night_window_utc.unwrap_or([14, 24]));
+            println!("registry verified_at {}", reg.meta.verified_at);
             for m in &reg.models {
                 println!(
-                    "{:<26} vision={:<5} thinking={:<7} night-{:>2}%  {}",
+                    "{:<28} {:<7} ctx={:<7} vision={:<5} thinking={:<7} {}",
                     m.id,
+                    m.endpoint,
+                    m.context,
                     m.vision,
                     format!("{:?}", m.thinking).to_lowercase(),
-                    m.night_discount,
                     m.notes
                 );
             }
             println!("\nroles:");
             for (r, m) in &reg.roles {
-                let fb = reg.fallback_roles.get(r).map(|f| format!(" (fallback {f})")).unwrap_or_default();
-                let night = reg.night_roles.get(r).map(|n| format!(" (night {n})")).unwrap_or_default();
-                println!("  {r:<11} {m}{fb}{night}");
+                println!("  {r:<11} {m}");
             }
             Ok(())
         }
@@ -301,9 +280,8 @@ async fn real_main() -> anyhow::Result<()> {
             Ok(())
         }
         None => {
-            let base: Arc<dyn Provider> = if cli.mock { Arc::new(MockProvider::default()) } else { Arc::new(s.provider()?) };
-            // One cap on in-flight requests for the agent and all its subagents (Token Plan concurrency).
-            let provider: Arc<dyn Provider> = Arc::new(ql_provider::limit::LimitedProvider::new(base, s.cfg.max_concurrency.unwrap_or(3)));
+            // Each endpoint caps its own in-flight requests (its slots), shared by the agent and its subagents.
+            let provider: Arc<dyn Provider> = if cli.mock { Arc::new(MockProvider::default()) } else { Arc::new(s.provider()?) };
             let mut metadata = std::collections::BTreeMap::new();
             metadata.insert("qwenlake_version".into(), serde_json::json!(env!("QWENLAKE_VERSION")));
             if let Some(n) = cli.name {
@@ -345,8 +323,8 @@ async fn real_main() -> anyhow::Result<()> {
                 skill_hint_min_score: if s.cfg.skill_hints.unwrap_or(true) { Some(s.cfg.skill_hint_min_score.unwrap_or(skillcmd::DEFAULT_HINT_SCORE)) } else { None },
                 embeddings: embedcfg::config(&s.cfg),
                 subagent: s.cfg.subagents.unwrap_or(true).then(|| ql_core::subagent::SubagentConfig {
-                    model: reg.role("subagent", hour).unwrap_or("qwen3.8-flash").to_string(),
-                    max_parallel: s.cfg.max_concurrency.unwrap_or(3),
+                    model: reg.role("subagent").unwrap_or(&model).to_string(),
+                    max_parallel: 4,
                     max_steps: s.cfg.subagent_max_steps.unwrap_or(40),
                 }),
                 max_steps: None,
