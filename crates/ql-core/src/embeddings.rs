@@ -1,15 +1,16 @@
-//! Local embeddings for skill and history search (hybrid: dense-led fusion with BM25).
+//! Embeddings for skill and history search (hybrid: dense-led fusion with BM25), served by the
+//! registry's `embed` role model.
 
-use ql_embed::{Embedder, models};
+use ql_embed::Embedder;
 use ql_search::hybrid::VectorIndex;
 use std::sync::Arc;
 
 #[derive(Debug, Clone)]
 pub struct EmbedConfig {
-    /// Embedder name (`granite`, `gte-modernbert`).
+    /// Embedding model id on the server.
     pub model: String,
-    /// Download the model on first use if missing.
-    pub download: bool,
+    /// OpenAI-compatible base URL of the server (ending in `/v1`).
+    pub url: String,
     /// Cosine similarity needed for turn-start skill hints.
     pub skill_hint_similarity: f32,
     /// Cosine similarity needed for session-start history hints.
@@ -19,17 +20,8 @@ pub struct EmbedConfig {
 /// Fusion weight of the keyword ranking relative to the dense ranking (chosen by `kisslake eval`).
 pub const KEYWORD_WEIGHT: f32 = 0.5;
 
-pub fn load(cfg: &EmbedConfig, mut notice: impl FnMut(String)) -> Result<Arc<Embedder>, String> {
-    let spec = models::embedder_by_name(&cfg.model).ok_or_else(|| format!("unknown embedder {}", cfg.model))?;
-    if !spec.is_installed() {
-        if !cfg.download {
-            return Err(format!("embedding model {} not installed (kisslake models install)", spec.name));
-        }
-        notice(format!("downloading embedding model {} ({} MB, {}) — search uses keywords until it is ready", spec.repo, spec.total_size() / 1_000_000, spec.license));
-        models::ensure(&spec, |_, _, _| {})?;
-        notice("embedding model installed".into());
-    }
-    Embedder::load(spec, 256).map(Arc::new)
+pub fn load(cfg: &EmbedConfig, _notice: impl FnMut(String)) -> Result<Arc<Embedder>, String> {
+    Embedder::connect(&cfg.url, &cfg.model).map(Arc::new)
 }
 
 pub fn skill_vectors(lib: &ql_skills::Library, emb: &Embedder) -> Result<VectorIndex, String> {
@@ -62,6 +54,6 @@ pub struct Shared(pub Arc<Embedder>);
 
 impl std::fmt::Debug for Shared {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Embedder({})", self.0.spec.name)
+        write!(f, "Embedder({})", self.0.name)
     }
 }

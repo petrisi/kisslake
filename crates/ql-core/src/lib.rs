@@ -167,7 +167,7 @@ pub struct MemoryConfig {
 
 /// History-hint gate on cosine similarity and the margin below the best item (tuned with
 /// `kisslake eval history`).
-pub const HISTORY_HINT_SIMILARITY: f32 = 0.79;
+pub const HISTORY_HINT_SIMILARITY: f32 = 0.58;
 pub const HISTORY_HINT_MARGIN: f32 = 0.03;
 /// Keyword-only history-hint threshold (BM25 score).
 pub const HISTORY_HINT_BM25: f32 = 25.0;

@@ -56,7 +56,7 @@ pub struct HintConfig {
 
 impl Default for HintConfig {
     fn default() -> Self {
-        Self { min_similarity: 0.74, margin: 0.02, min_words: 3, min_bm25: 8.0 }
+        Self { min_similarity: 0.58, margin: 0.0, min_words: 3, min_bm25: 8.0 }
     }
 }
 

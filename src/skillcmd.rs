@@ -43,7 +43,7 @@ pub enum EvalCmd {
         /// Print every query with its ranking.
         #[arg(long)]
         verbose: bool,
-        /// Compare retrieval modes (bm25, dense, hybrid, ±rerank) with this embedder.
+        /// Compare retrieval modes (bm25, dense, hybrid) with this embedding model id.
         #[arg(long)]
         compare: Option<String>,
     },
@@ -304,30 +304,18 @@ fn compare_modes(library: &std::path::Path, set: &std::path::Path, embedder: &st
     use ql_skills::Mode;
     let mut lib = Library::load(&[], &[(Layer::User, library.to_path_buf())]);
     let cases: EvalSet = toml::from_str(&std::fs::read_to_string(set)?)?;
-    let emb = crate::embedcfg::load_embedder(embedder, true)?;
-    let rr = crate::embedcfg::load_reranker(true)?;
+    let url = crate::embedcfg::config(&crate::config::load()?.0).map(|c| c.url).ok_or_else(|| anyhow::anyhow!("embeddings are off or no `embed` endpoint"))?;
+    let emb = ql_embed::Embedder::connect(&url, embedder).map_err(|e| anyhow::anyhow!(e))?;
     let chunks = lib.chunks();
     let t = std::time::Instant::now();
     lib.attach_vectors(crate::embedcfg::vectors(&emb, &chunks)?);
     println!("embedder {embedder}: {} chunks ready in {:.1?} (cached after first run)\n", chunks.len(), t.elapsed());
-    let rerank = |q: &str, docs: &[&str]| rr.score(q, docs).ok();
     let skipped = skipped_for_os(&lib, &cases.case);
     print_skipped(&skipped);
-    let modes: Vec<(&str, Mode, bool)> = if std::env::var("QL_EVAL_NO_RERANK").is_ok() {
-        vec![("bm25", Mode::Bm25, false), ("dense", Mode::Dense, false), ("hybrid", Mode::Hybrid, false), ("weighted 0.25", Mode::Weighted(0.25), false), ("weighted 0.5", Mode::Weighted(0.5), false)]
-    } else {
-        vec![
-            ("bm25", Mode::Bm25, false),
-            ("dense", Mode::Dense, false),
-            ("hybrid", Mode::Hybrid, false),
-            ("weighted 0.25", Mode::Weighted(0.25), false),
-            ("weighted 0.5", Mode::Weighted(0.5), false),
-            ("bm25+rerank", Mode::Bm25, true),
-            ("hybrid+rerank", Mode::Hybrid, true),
-        ]
-    };
+    let modes: Vec<(&str, Mode)> =
+        vec![("bm25", Mode::Bm25), ("dense", Mode::Dense), ("hybrid", Mode::Hybrid), ("weighted 0.25", Mode::Weighted(0.25)), ("weighted 0.5", Mode::Weighted(0.5))];
     println!("{:<15} {:>7} {:>7} {:>6} {:>9} {:>9}   top-1 score: correct (min/median) vs negatives (max)", "mode", "hit@1", "hit@3", "MRR", "avg ms", "p95 ms");
-    for (label, mode, use_rr) in modes {
+    for (label, mode) in modes {
         let (mut n, mut h1, mut h3, mut rrk) = (0usize, 0usize, 0usize, 0f64);
         let mut lat = vec![];
         let (mut pos, mut neg) = (vec![], vec![]);
@@ -337,7 +325,7 @@ fn compare_modes(library: &std::path::Path, set: &std::path::Path, embedder: &st
             }
             let t = std::time::Instant::now();
             let qv = if matches!(mode, Mode::Bm25) { None } else { emb.embed(&[c.query.as_str()]).ok().and_then(|mut v| v.pop()) };
-            let hits = lib.search_with(&c.query, mode, qv.as_deref(), if use_rr { Some(&rerank) } else { None }, 5);
+            let hits = lib.search_with(&c.query, mode, qv.as_deref(), None, 5);
             lat.push(t.elapsed().as_secs_f64() * 1000.0);
             let top = hits.first().map(|(h, _)| h.score).unwrap_or(f32::MIN);
             if c.expect.is_empty() {
@@ -403,7 +391,7 @@ fn eval_hints(set: &std::path::Path, verbose: bool, cfg: &Config) -> anyhow::Res
     use ql_core::hints::{self, HintConfig};
     let cases: HintSet = toml::from_str(&std::fs::read_to_string(set).map_err(|e| anyhow::anyhow!("{}: {e}", set.display()))?)?;
     let mut lib = library(cfg)?;
-    let emb = crate::embedcfg::installed(cfg).ok_or_else(|| anyhow::anyhow!("the embedding model is not installed (kisslake models install)"))?;
+    let emb = crate::embedcfg::installed(cfg).ok_or_else(|| anyhow::anyhow!("the embedding model is not reachable (check the `embed` role and its endpoint)"))?;
     lib.attach_vectors(ql_core::embeddings::skill_vectors(&lib, &emb).map_err(|e| anyhow::anyhow!(e))?);
     let generic = ql_embed::embed_cached(&emb, hints::GENERIC_TASKS).map_err(|e| anyhow::anyhow!(e))?;
     let w = ql_core::embeddings::KEYWORD_WEIGHT;
@@ -442,16 +430,6 @@ fn eval_hints(set: &std::path::Path, verbose: bool, cfg: &Config) -> anyhow::Res
         println!("{name}: useful {} · missed {} · wrong skill {} · false hints {} · skills shown {}", r.0, r.1, r.3, r.2, r.4);
     };
 
-    println!("\n== old rule (cosine >= 0.74, up to 2 skills)");
-    let old = |i: usize| -> Vec<String> {
-        let c = &cases.case[i];
-        let found = lib.search_with(&c.text, ql_skills::Mode::Weighted(w), Some(&qvecs[i]), None, 3);
-        let top = found.first().map(|(h, _)| h.score).unwrap_or(0.0);
-        found.into_iter().filter(|(h, _)| h.score >= 0.74 && h.score >= top * 0.6).take(2).map(|(_, s)| s.name.clone()).collect()
-    };
-    let r_old = score(&old, true);
-    report("old", r_old);
-
     println!("\n== new rule (named skills, short-message gate, generic-task margin, one skill)");
     let new_cfg = HintConfig::default();
     let new = |i: usize| hints::select(&lib, &cases.case[i].text, Some(&qvecs[i]), &generic, &[], w, &new_cfg).0;
@@ -482,7 +460,7 @@ fn eval_hints(set: &std::path::Path, verbose: bool, cfg: &Config) -> anyhow::Res
         }
     }
     println!("\n== sweep (min similarity × margin): useful / false hints / wrong skill");
-    for ms in [0.72f32, 0.74, 0.76, 0.78] {
+    for ms in [0.45f32, 0.50, 0.53, 0.55, 0.58, 0.60, 0.65] {
         let mut row = format!("  min {ms:.2}:");
         for mg in [0.0f32, 0.02, 0.03, 0.05, 0.08] {
             let c = HintConfig { min_similarity: ms, margin: mg, ..Default::default() };

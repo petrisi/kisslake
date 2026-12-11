@@ -47,17 +47,6 @@ struct Cli {
 }
 
 #[derive(Subcommand)]
-enum ModelsCmd {
-    /// Download the local embedding model (and optionally the reranker), verified by SHA-256.
-    Install {
-        #[arg(long)]
-        reranker: bool,
-    },
-    /// Show local search models and whether they are installed.
-    Status,
-}
-
-#[derive(Subcommand)]
 enum Cmd {
     /// Check connectivity; with --probe, test every registry model's capabilities.
     Doctor {
@@ -107,11 +96,8 @@ enum Cmd {
         #[command(subcommand)]
         what: skillcmd::EvalCmd,
     },
-    /// Print the effective model registry and roles; `models install` fetches local search models.
-    Models {
-        #[command(subcommand)]
-        action: Option<ModelsCmd>,
-    },
+    /// Print the effective model registry, endpoints and roles.
+    Models,
     /// Write a sample config file if none exists and print its path.
     Config,
 }
@@ -212,23 +198,7 @@ async fn real_main() -> anyhow::Result<()> {
                 doctor::quick(&p, &model).await
             }
         }
-        Some(Cmd::Models { action: Some(ModelsCmd::Install { reranker }) }) => {
-            let ec = embedcfg::config(&s.cfg).ok_or_else(|| anyhow::anyhow!("embeddings are disabled in config"))?;
-            embedcfg::load_embedder(&ec.model, true)?;
-            if reranker {
-                embedcfg::load_reranker(true)?;
-            }
-            println!("installed in {}", ql_embed::models::models_dir().display());
-            Ok(())
-        }
-        Some(Cmd::Models { action: Some(ModelsCmd::Status) }) => {
-            for m in [ql_embed::models::GRANITE, ql_embed::models::GTE, ql_embed::models::reranker()] {
-                let st = if m.is_installed() { "installed" } else { "not installed" };
-                println!("{:<16} {:<14} {:>4} MB  {}  {}@{}", m.name, st, m.total_size() / 1_000_000, m.license, m.repo, &m.revision[..10]);
-            }
-            Ok(())
-        }
-        Some(Cmd::Models { action: None }) => {
+        Some(Cmd::Models) => {
             println!("registry verified_at {}", reg.meta.verified_at);
             for m in &reg.models {
                 println!(

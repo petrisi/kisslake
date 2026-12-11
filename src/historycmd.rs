@@ -461,10 +461,10 @@ pub fn eval(corpus: Option<PathBuf>, set: Option<PathBuf>, bm25: bool, verbose: 
         }
     };
     if emb.is_some() {
-        sweep(true, &[0.65, 0.68, 0.70, 0.72, 0.74, 0.75, 0.76, 0.78, 0.80, 0.82]);
+        sweep(true, &[0.45, 0.50, 0.55, 0.58, 0.60, 0.62, 0.65, 0.68, 0.70, 0.75]);
         // Gate + margin: hint only if the best item reaches the gate; include items within the margin of it.
         println!("\ngate on best cosine + margin (useful / negatives hinted / noise items per hint):");
-        for gate in [0.76f32, 0.77, 0.78, 0.79, 0.80] {
+        for gate in [0.52f32, 0.55, 0.58, 0.60, 0.62] {
             let mut row = format!("  gate {gate:.2}:");
             for margin in [0.02f32, 0.03, 0.05] {
                 let (mut useful, mut fp, mut shown, mut noise) = (0, 0, 0, 0);

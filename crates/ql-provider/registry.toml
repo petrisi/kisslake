@@ -36,6 +36,13 @@ thinking = "none"
 replay_reasoning = false
 notes = "Vision (provisional)."
 
+[[model]]
+id = "bge-m3:latest"
+endpoint = "ollama"
+context = 8192
+thinking = "none"
+notes = "Embeddings for skill and history search."
+
 [roles]
 main = "qwen3.8-27b"
 compact = "qwen3.8-27b"
@@ -43,3 +50,4 @@ subagent = "qwen3.5-9b-mid-ctx:latest"
 digest = "qwen3.5-9b-mid-ctx:latest"
 utility = "qwen3.5-9b-mid-ctx:latest"
 vision = "qwen3-vl-8b-mid-ctx:latest"
+embed = "bge-m3:latest"

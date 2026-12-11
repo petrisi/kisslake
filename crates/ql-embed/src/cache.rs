@@ -27,7 +27,9 @@ pub fn key(model: &str, text: &str) -> u64 {
 impl EmbeddingCache {
     pub fn open(model: &str, dim: usize) -> Self {
         let dir = dirs::cache_dir().unwrap_or_else(|| PathBuf::from(".")).join("kisslake").join("embeddings");
-        let path = dir.join(format!("{model}-{dim}.bin"));
+        // Model ids like `bge-m3:latest` contain characters Windows does not allow in file names.
+        let safe: String = model.chars().map(|c| if c.is_ascii_alphanumeric() || "-_.".contains(c) { c } else { '_' }).collect();
+        let path = dir.join(format!("{safe}-{dim}.bin"));
         let mut map = HashMap::new();
         if let Ok(mut f) = std::fs::File::open(&path) {
             let mut bytes = vec![];
