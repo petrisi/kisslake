@@ -33,6 +33,9 @@ pub struct ModelInfo {
     pub thinking_params: Map<String, Value>,
     #[serde(default)]
     pub efforts: Vec<String>,
+    /// Effort sent when none is configured (main agent, subagents, compaction, digests).
+    #[serde(default)]
+    pub default_effort: Option<String>,
     #[serde(default = "yes")]
     pub replay_reasoning: bool,
     /// Accepts images inside tool results (role=tool content parts). When false, kisslake sends
@@ -114,9 +117,10 @@ impl Registry {
         self.roles.get(role).map(String::as_str)
     }
 
-    /// Request extras for enabling thinking with optional effort.
+    /// Request extras for enabling thinking with optional effort (else the model's `default_effort`).
     pub fn thinking_extra(&self, id: &str, effort: Option<&str>) -> Map<String, Value> {
         let mut m = self.lookup(id).map(|i| i.thinking_params.clone()).unwrap_or_default();
+        let effort = effort.or_else(|| self.lookup(id).and_then(|i| i.default_effort.as_deref()));
         if let (Some(e), Some(info)) = (effort, self.lookup(id)) {
             if info.efforts.iter().any(|x| x == e) {
                 m.insert("reasoning_effort".into(), Value::String(e.into()));
@@ -192,5 +196,8 @@ mod tests {
         let r = Registry::load(&[]).unwrap();
         assert!(r.thinking_extra("qwen3.8-27b", Some("xhigh")).contains_key("reasoning_effort"));
         assert!(!r.thinking_extra("qwen3.8-27b", Some("max")).contains_key("reasoning_effort"));
+        // no effort given: the model's default_effort
+        assert_eq!(r.thinking_extra("qwen3.8-27b", None).get("reasoning_effort").and_then(|v| v.as_str()), Some("low"));
+        assert_eq!(r.thinking_extra("qwen3.8-27b", Some("xhigh")).get("reasoning_effort").and_then(|v| v.as_str()), Some("xhigh"));
     }
 }

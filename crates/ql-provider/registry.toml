@@ -15,6 +15,7 @@ context = 262144
 thinking = "toggle"
 thinking_params = { chat_template_kwargs = { enable_thinking = true } }
 efforts = ["low", "medium", "xhigh"]
+default_effort = "low"   # template default would be xhigh; override with config `effort` or --effort
 replay_reasoning = true
 notes = "Primary model, subagents and vision: Qwen3.8-27B dense on llama-server (UD-Q4_K_XL, --mmproj F16, --parallel 4 --kv-unified). ~950 tokens per 1280x720 image."
 
