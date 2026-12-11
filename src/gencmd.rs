@@ -6,9 +6,12 @@ use std::time::Duration;
 
 #[derive(Subcommand)]
 pub enum GenCmd {
-    /// Generate an image from a text prompt (local image service; model: registry role "image").
+    /// Generate an image from a text prompt, or edit images (--image) (local image service; model: registry role "image").
     Image {
         prompt: String,
+        /// Image to edit or use as a reference (path); repeat for up to 3. The prompt says what to change.
+        #[arg(long = "image")]
+        images: Vec<String>,
         /// Width x height in pixels, multiples of 64, e.g. 1024x1024, 1344x768, 768x1344.
         #[arg(long, default_value = "1024x1024")]
         size: String,
@@ -29,7 +32,10 @@ pub enum GenCmd {
 const BUSY: &str = "image service temporarily unavailable. Retry in a few minutes; an immediate retry will likely fail the same way.";
 
 pub async fn run(cmd: GenCmd, cfg: &crate::config::Config) -> anyhow::Result<()> {
-    let GenCmd::Image { prompt, size, seed, negative, model } = cmd;
+    let GenCmd::Image { prompt, images, size, seed, negative, model } = cmd;
+    if images.len() > 3 {
+        anyhow::bail!("at most 3 --image files");
+    }
     let (width, height) = parse_size(&size)?;
     let reg = ql_provider::models::registry();
     let model = model.or_else(|| reg.role("image").map(String::from)).ok_or_else(|| anyhow::anyhow!("no `image` role in the model registry"))?;
@@ -44,6 +50,15 @@ pub async fn run(cmd: GenCmd, cfg: &crate::config::Config) -> anyhow::Result<()>
     }
     if let Some(n) = negative {
         body["negative_prompt"] = n.into();
+    }
+    if !images.is_empty() {
+        use base64::Engine;
+        let mut enc = vec![];
+        for p in &images {
+            let bytes = std::fs::read(p).map_err(|e| anyhow::anyhow!("--image {p}: {e}"))?;
+            enc.push(serde_json::Value::String(base64::engine::general_purpose::STANDARD.encode(bytes)));
+        }
+        body["images_b64"] = enc.into();
     }
     let client = reqwest::Client::builder().connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(300)).build()?;
     let t = std::time::Instant::now();

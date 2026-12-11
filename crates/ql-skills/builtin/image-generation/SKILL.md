@@ -1,29 +1,30 @@
 ---
 name: image-generation
-description: Generate images from a text prompt with the local image service (FLUX.1-schnell) via the kisslake CLI, then look at the result. Use when the user wants a picture, illustration, icon, mockup, wallpaper or concept art.
+description: Generate or edit images with the local image service (FLUX.2 klein) via the kisslake CLI, then look at the result. Use when the user wants a picture, illustration, icon, mockup, wallpaper or concept art, or wants an existing image changed.
 metadata:
-  tags: image, picture, illustration, generate, art, flux, icon, wallpaper, design
+  tags: image, picture, illustration, generate, edit, art, flux, icon, wallpaper, design
 ---
 
 # Image generation
 
 ```sh
 kisslake gen image "<prompt>" [--size 1024x1024] [--seed 42] [--negative "<what to avoid>"]
+kisslake gen image "<what to change>" --image input.png     # edit; up to 3 --image (references)
 ```
 
 - Prints `[artifact] <path>` for the saved PNG; the user sees it inline.
-- Takes 30-60 s per image (measured 2026-12-11). Use a shell timeout of 300 s, and tell the user
-  it is working when you start it.
+- Usually a few seconds; the first image after a pause can take up to a minute while the model
+  loads. Use a shell timeout of 300 s.
 - One image per call. For variations, run it again with another `--seed`.
 - Sizes are multiples of 64 between 256 and 2048: `1024x1024` (default), `1344x768`
   (landscape), `768x1344` (portrait).
-- Text-to-image only: it cannot edit an existing image.
+- Editing keeps everything the prompt doesn't mention: say only what to change ("make the car blue").
 
 ## Writing prompts
 
 Describe the subject, setting, composition, style (photo, watercolor, flat vector, 3D render),
-lighting and mood, in plain sentences. The model renders short text poorly; keep words out of
-the image unless the user asks.
+lighting and mood, in plain sentences. Put exact words to render in quotes; keep other text out
+of the image unless the user asks.
 
 ## Check the result
 

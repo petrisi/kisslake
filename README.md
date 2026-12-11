@@ -44,7 +44,7 @@ The built-in registry (`crates/ql-provider/registry.toml`) maps roles to models:
 | main, compact, subagent (with vision) | `qwen3.8-27b` | llama |
 | digest, utility | `qwen3.5-9b-mid-ctx:latest` | ollama |
 | embed | `bge-m3:latest` | ollama |
-| image (`kisslake gen image`) | `flux-schnell` | image (lake-image-service; key in `IMAGE_SERVICE_TOKEN`) |
+| image (`kisslake gen image [--image]`) | `flux2-klein-4b` | image (lake-image-service; key in `IMAGE_SERVICE_TOKEN`) |
 
 Override or add models in `<config dir>/models.toml` (same schema; entries merge by `id`). For
 Ollama, use a model whose context size (`num_ctx`) is baked in: the OpenAI-compatible API cannot
