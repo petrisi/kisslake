@@ -10,13 +10,13 @@ verified_at = "2026-12-11"
 [[model]]
 id = "qwen3.8-27b"
 endpoint = "llama"
-vision = false
+vision = true
 context = 262144
 thinking = "toggle"
 thinking_params = { chat_template_kwargs = { enable_thinking = true } }
 efforts = ["low", "medium", "xhigh"]
 replay_reasoning = true
-notes = "Primary model and subagents: Qwen3.8-27B dense on llama-server (UD-Q4_K_XL, --parallel 4 --kv-unified)."
+notes = "Primary model, subagents and vision: Qwen3.8-27B dense on llama-server (UD-Q4_K_XL, --mmproj F16, --parallel 4 --kv-unified). ~950 tokens per 1280x720 image."
 
 [[model]]
 id = "qwen3.5-9b-mid-ctx:latest"
@@ -26,15 +26,6 @@ context = 65536
 thinking = "toggle"
 replay_reasoning = false
 notes = "Supporting text model: digests, utility (provisional)."
-
-[[model]]
-id = "qwen3-vl-8b-mid-ctx:latest"
-endpoint = "ollama"
-vision = true
-context = 32768
-thinking = "none"
-replay_reasoning = false
-notes = "Vision (provisional)."
 
 [[model]]
 id = "bge-m3:latest"
@@ -49,5 +40,4 @@ compact = "qwen3.8-27b"
 subagent = "qwen3.8-27b"
 digest = "qwen3.5-9b-mid-ctx:latest"
 utility = "qwen3.5-9b-mid-ctx:latest"
-vision = "qwen3-vl-8b-mid-ctx:latest"
 embed = "bge-m3:latest"

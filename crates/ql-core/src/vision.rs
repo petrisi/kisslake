@@ -114,7 +114,7 @@ pub fn prepare(messages: &mut Vec<ql_provider::Message>, vision: bool, tool_imag
             let n = m.images.len();
             m.images.clear();
             m.content.push_str(&format!(
-                "\n[{n} image(s) not shown: the current model has no vision. Switch to a vision model (/model qwen4-max) \
+                "\n[{n} image(s) not shown: the current model has no vision. Switch to a vision model (/model qwen3.8-27b) \
                  or delegate to a subagent.]"
             ));
             continue;

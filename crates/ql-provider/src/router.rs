@@ -58,7 +58,7 @@ mod tests {
         let mut eps: BTreeMap<String, Arc<dyn Provider>> = BTreeMap::new();
         eps.insert("ollama".into(), Arc::new(MockProvider::default()));
         let r = Router::new(eps, "llama");
-        assert_eq!(r.endpoint_for("qwen3-vl-8b-mid-ctx:latest"), "ollama");
+        assert_eq!(r.endpoint_for("bge-m3:latest"), "ollama");
         assert_eq!(r.endpoint_for("unknown-model"), "llama");
     }
 }

@@ -594,6 +594,132 @@ async fn live_safeguard_denial_is_respected() {
     let _ = std::fs::remove_dir_all(&project);
 }
 
+/// Vision: `read` on an image shows it to a vision model.
+#[tokio::test]
+#[ignore]
+async fn live_vision_read_image() {
+    let model = live_model();
+    let dir = std::env::temp_dir().join(format!("ql-vis-{}", ql_core::log::new_id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("shape.png");
+    let mut img = image::RgbImage::from_pixel(400, 300, image::Rgb([20, 40, 200]));
+    for x in 150..250 {
+        for y in 100..200 {
+            img.put_pixel(x, y, image::Rgb([220, 20, 20]));
+        }
+    }
+    img.save(&path).unwrap();
+    let p = provider();
+    let cfg = CoreConfig {
+        model: model.clone(),
+        shell: ShellKind::platform_default(),
+        cwd: dir.clone(),
+        sessions_dir: None,
+        resume: None,
+        effort: None,
+        compact_at: 160_000,
+        keep_recent_tokens: 20_000,
+        cache_ttl_secs: 300,
+        parallel_tools: true,
+        tool_concurrency: 3,
+        skills: None,
+        skill_hint_min_score: None,
+        memory: None,
+        embeddings: None,
+        subagent: None,
+        max_steps: None,
+        role_prompt: None,
+        shared_embedder: None,
+        mcp_pool: None,
+        safety: None,
+        approvals: None,
+        metadata: Default::default(),
+    };
+    let mut h = ql_core::spawn(p, cfg);
+    h.commands
+        .send(Command::Submit(format!("Look at {} with the read tool. In one short sentence: what shape and which two colors do you see?", path.display())))
+        .unwrap();
+    let (mut text, mut idle) = (String::new(), 0);
+    while let Ok(Some(ev)) = tokio::time::timeout(Duration::from_secs(120), h.events.recv()).await {
+        match ev {
+            Event::TextDelta(d) => text.push_str(&d),
+            Event::Error(e) => panic!("{e}"),
+            Event::State(AgentState::Idle) => {
+                idle += 1;
+                if idle == 2 {
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    eprintln!("model={model} reply={text:?}");
+    let t = text.to_lowercase();
+    assert!(t.contains("red") && t.contains("blue") && t.contains("square"));
+}
+
+/// An image attached to the user's message reaches a vision model.
+#[tokio::test]
+#[ignore]
+async fn live_user_attached_image() {
+    let model = live_model();
+    let path = std::env::temp_dir().join(format!("ql-att-{}.png", ql_core::log::new_id()));
+    let mut img = image::RgbImage::from_pixel(300, 200, image::Rgb([250, 250, 250]));
+    for x in 100..200 {
+        for y in 50..150 {
+            if (x - 150i32).pow(2) + (y - 100i32).pow(2) < 45 * 45 {
+                img.put_pixel(x as u32, y as u32, image::Rgb([30, 160, 40]));
+            }
+        }
+    }
+    img.save(&path).unwrap();
+    let p = provider();
+    let cfg = CoreConfig {
+        model: model.clone(),
+        shell: ShellKind::platform_default(),
+        cwd: std::env::temp_dir(),
+        sessions_dir: None,
+        resume: None,
+        effort: None,
+        compact_at: 160_000,
+        keep_recent_tokens: 20_000,
+        cache_ttl_secs: 300,
+        parallel_tools: true,
+        tool_concurrency: 3,
+        skills: None,
+        skill_hint_min_score: None,
+        memory: None,
+        embeddings: None,
+        subagent: None,
+        max_steps: None,
+        role_prompt: None,
+        shared_embedder: None,
+        mcp_pool: None,
+        safety: None,
+        approvals: None,
+        metadata: Default::default(),
+    };
+    let mut h = ql_core::spawn(p, cfg);
+    h.commands.send(Command::SubmitWithImages("Without using tools: what shape and color is in the attached image? One short sentence.".into(), vec![path.display().to_string()])).unwrap();
+    let (mut text, mut idle) = (String::new(), 0);
+    while let Ok(Some(ev)) = tokio::time::timeout(Duration::from_secs(120), h.events.recv()).await {
+        match ev {
+            Event::TextDelta(d) => text.push_str(&d),
+            Event::Error(e) => panic!("{e}"),
+            Event::State(AgentState::Idle) => {
+                idle += 1;
+                if idle == 2 {
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    eprintln!("model={model} reply={text:?}");
+    let t = text.to_lowercase();
+    assert!(t.contains("green") && t.contains("circle"));
+}
+
 /// Background jobs with a real model: it starts the job, keeps going, and reports when it ends.
 #[tokio::test]
 #[ignore]

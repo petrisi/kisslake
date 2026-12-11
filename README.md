@@ -41,9 +41,8 @@ The built-in registry (`crates/ql-provider/registry.toml`) maps roles to models:
 
 | Role | Model | Endpoint |
 |---|---|---|
-| main, compact | `qwen3.8-27b` | llama |
-| subagent, digest, utility | `qwen3.5-9b-mid-ctx:latest` | ollama |
-| vision | `qwen3-vl-8b-mid-ctx:latest` | ollama |
+| main, compact, subagent (with vision) | `qwen3.8-27b` | llama |
+| digest, utility | `qwen3.5-9b-mid-ctx:latest` | ollama |
 | embed | `bge-m3:latest` | ollama |
 
 Override or add models in `<config dir>/models.toml` (same schema; entries merge by `id`). For

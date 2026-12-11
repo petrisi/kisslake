@@ -65,7 +65,7 @@ efforts = ["low", "medium", "high"]
 subagent = "gemma4-26b-high-ctx:latest"
 ```
 
-Roles: `main`, `compact`, `subagent`, `digest`, `utility`, `vision`.
+Roles: `main`, `compact`, `subagent`, `digest`, `utility`, `embed`.
 List what Ollama has with `curl <ollama url without /v1>/api/tags`.
 
 ## Verifying changes
