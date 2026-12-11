@@ -23,11 +23,11 @@ fn git(args: &[&str]) -> Option<String> {
 }
 
 /// `0.1.0 (2e35825, 2026-12-06)`; `+dirty` when built with uncommitted changes. Release tarballs
-/// built outside git can pass KISSLAKE_BUILD_COMMIT.
+/// built outside git can pass KISSLAKE_BUILD_COMMIT and KISSLAKE_BUILD_DATE (YYYY-MM-DD).
 fn version_info() {
     let commit = std::env::var("KISSLAKE_BUILD_COMMIT").ok().or_else(|| git(&["rev-parse", "--short=7", "HEAD"]));
     let dirty = git(&["status", "--porcelain", "--untracked-files=no"]).is_some();
-    let date = git(&["log", "-1", "--format=%cs"]).unwrap_or_default();
+    let date = std::env::var("KISSLAKE_BUILD_DATE").ok().or_else(|| git(&["log", "-1", "--format=%cs"])).unwrap_or_default();
     let ver = env!("CARGO_PKG_VERSION");
     let v = match commit {
         Some(c) => format!("{ver} ({c}{}, {date})", if dirty { "+dirty" } else { "" }),
@@ -42,6 +42,7 @@ fn version_info() {
         }
     }
     println!("cargo:rerun-if-env-changed=KISSLAKE_BUILD_COMMIT");
+    println!("cargo:rerun-if-env-changed=KISSLAKE_BUILD_DATE");
 }
 
 fn main() {

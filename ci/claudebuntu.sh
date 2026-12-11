@@ -23,7 +23,9 @@ echo "running $short $(date -Is)" > "$ROOT/status"
   docker run --rm \
     -v "$ROOT/work":/src -v "$ROOT/cache/registry":/usr/local/cargo/registry \
     -v "$ROOT/cache/target":/src/target -v "$OUT/$short":/out \
-    -e KISSLAKE_BUILD_COMMIT="$(printf %.7s "$sha")" -w /src "$IMAGE" sh ci/build-linux.sh
+    -e KISSLAKE_BUILD_COMMIT="$(printf %.7s "$sha")" \
+    -e KISSLAKE_BUILD_DATE="$(git --git-dir="$ROOT/repo.git" log -1 --format=%cs "$sha")" \
+    -w /src "$IMAGE" sh ci/build-linux.sh
 } > "$log" 2>&1
 rc=$?
 summary=$(grep -E '^test result' "$log" | awk '{p+=$4; f+=$6} END {printf "tests %d passed, %d failed", p, f}')
