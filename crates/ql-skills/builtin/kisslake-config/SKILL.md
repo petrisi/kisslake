@@ -22,7 +22,7 @@ metadata:
 ## config.toml keys
 
 ```toml
-model = "qwen3.8-27b"        # default model (else registry role "main")
+model = "qwen/qwen3.8-27b"        # default model (else registry role "main")
 effort = "medium"            # reasoning effort, sent only if the model supports it
 shell = "bash"               # bash | pwsh
 sessions_dir = "/path"       # session logs
@@ -50,7 +50,7 @@ Entries in `models.toml` merge field by field with the built-in entry of the sam
 
 ```toml
 [[model]]
-id = "qwen3.8-27b"
+id = "qwen/qwen3.8-27b"
 context = 131072           # changes one field of the built-in entry
 
 [[model]]

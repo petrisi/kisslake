@@ -174,7 +174,7 @@ mod tests {
     fn overrides_merge_by_id() {
         let user = r#"
             [[model]]
-            id = "qwen3.8-27b"
+            id = "qwen/qwen3.8-27b"
             context = 131072
             [[model]]
             id = "my-new-model"
@@ -183,21 +183,21 @@ mod tests {
             utility = "my-new-model"
         "#;
         let r = Registry::load(&[user]).unwrap();
-        let q = r.lookup("qwen3.8-27b").unwrap();
+        let q = r.lookup("qwen/qwen3.8-27b").unwrap();
         assert_eq!(q.context, 131072);
         assert_eq!(q.endpoint, "llama", "unspecified fields keep built-in values");
         assert_eq!(r.lookup("my-new-model").unwrap().endpoint, "ollama");
         assert_eq!(r.role("utility"), Some("my-new-model"));
-        assert_eq!(r.role("main"), Some("qwen3.8-27b"));
+        assert_eq!(r.role("main"), Some("qwen/qwen3.8-27b"));
     }
 
     #[test]
     fn effort_only_when_supported() {
         let r = Registry::load(&[]).unwrap();
-        assert!(r.thinking_extra("qwen3.8-27b", Some("xhigh")).contains_key("reasoning_effort"));
-        assert!(!r.thinking_extra("qwen3.8-27b", Some("max")).contains_key("reasoning_effort"));
+        assert!(r.thinking_extra("qwen/qwen3.8-27b", Some("xhigh")).contains_key("reasoning_effort"));
+        assert!(!r.thinking_extra("qwen/qwen3.8-27b", Some("max")).contains_key("reasoning_effort"));
         // no effort given: the model's default_effort
-        assert_eq!(r.thinking_extra("qwen3.8-27b", None).get("reasoning_effort").and_then(|v| v.as_str()), Some("low"));
-        assert_eq!(r.thinking_extra("qwen3.8-27b", Some("xhigh")).get("reasoning_effort").and_then(|v| v.as_str()), Some("xhigh"));
+        assert_eq!(r.thinking_extra("qwen/qwen3.8-27b", None).get("reasoning_effort").and_then(|v| v.as_str()), Some("low"));
+        assert_eq!(r.thinking_extra("qwen/qwen3.8-27b", Some("xhigh")).get("reasoning_effort").and_then(|v| v.as_str()), Some("xhigh"));
     }
 }

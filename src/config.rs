@@ -4,8 +4,8 @@ use serde::Deserialize;
 use std::path::PathBuf;
 
 pub const SAMPLE: &str = r#"# kisslake configuration
-# model = "qwen3.8-27b"          # default: registry role "main"
-# effort = "medium"              # reasoning effort (default: the model's default_effort, low for qwen3.8-27b)
+# model = "qwen/qwen3.8-27b"     # default: registry role "main"
+# effort = "medium"              # reasoning effort (default: the model's default_effort, low for qwen/qwen3.8-27b)
 # Model servers (OpenAI-compatible). Each registry model names one by `endpoint`.
 # slots = requests in flight at once (llama-server --parallel).
 # [endpoints.llama]

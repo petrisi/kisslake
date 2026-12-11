@@ -8,7 +8,7 @@
 verified_at = "2026-12-11"
 
 [[model]]
-id = "qwen3.8-27b"
+id = "qwen/qwen3.8-27b"
 endpoint = "llama"
 vision = true
 context = 262144
@@ -34,9 +34,9 @@ thinking = "none"
 notes = "Image generation and editing (kisslake gen image [--image]): FLUX.2-klein-4B on lake-image-service, RTX 3090. Benchmarked 2026-12-11 at 1024x1024: 2.5 s warm resident, 11-13 s with offload, first load ~50 s. Apache-2.0."
 
 [roles]
-main = "qwen3.8-27b"
-compact = "qwen3.8-27b"
-subagent = "qwen3.8-27b"
-digest = "qwen3.8-27b"
+main = "qwen/qwen3.8-27b"
+compact = "qwen/qwen3.8-27b"
+subagent = "qwen/qwen3.8-27b"
+digest = "qwen/qwen3.8-27b"
 embed = "bge-m3:latest"
 image = "flux2-klein-4b"
