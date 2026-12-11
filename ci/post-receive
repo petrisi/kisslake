@@ -1,0 +1,10 @@
+#!/bin/sh
+# Bare-repo hook: build every push to main in the background (the push returns at once).
+while read -r old new ref; do
+  [ "$ref" = refs/heads/main ] || continue
+  [ "$new" = 0000000000000000000000000000000000000000 ] && continue
+  # The pipeline script comes from the pushed commit itself, so CI changes ship with the code.
+  git show "$new:ci/claudebuntu.sh" > /srv/salvage/build/kisslake/ci.sh && chmod +x /srv/salvage/build/kisslake/ci.sh
+  nohup setsid /srv/salvage/build/kisslake/ci.sh "$new" >/dev/null 2>&1 &
+  echo "kisslake CI: building $(printf %.10s "$new") on claudebuntu; status: ssh root@claudebuntu cat /srv/salvage/build/kisslake/status"
+done
