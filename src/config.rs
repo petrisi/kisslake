@@ -10,7 +10,7 @@ pub const SAMPLE: &str = r#"# kisslake configuration
 # slots = requests in flight at once (llama-server --parallel).
 # [endpoints.llama]
 # url = "http://localhost:8080/v1"
-# slots = 1
+# slots = 3                       # client cap; lianli B70 runs --parallel 4 --kv-unified, advises 2-3
 # [endpoints.ollama]
 # url = "http://localhost:11434/v1"
 # slots = 1

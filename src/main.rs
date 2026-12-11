@@ -129,6 +129,13 @@ impl Settings {
     }
 }
 
+/// Subagents that may run at once: the slots of the subagent model's endpoint. The parent waits
+/// inside its `agent` call meanwhile, and the endpoint's limit caps everyone together anyway.
+fn subagent_parallel(cfg: &config::Config, sub: &str) -> usize {
+    let ep = models::lookup(sub).map(|i| i.endpoint.clone()).unwrap_or_else(|| "llama".into());
+    config::endpoints(cfg).get(&ep).and_then(|e| e.slots).unwrap_or(1)
+}
+
 /// Session logs keep everything verbatim (commands, output, anything a command printed), so
 /// kisslake's data and cache folders are kept private to the user on Unix: `0700` on the
 /// `kisslake` folder itself makes everything below it (sessions, artifacts, knowledge, history
@@ -304,10 +311,9 @@ async fn real_main() -> anyhow::Result<()> {
                 skills: Some(Arc::new(library)),
                 skill_hint_min_score: if s.cfg.skill_hints.unwrap_or(true) { Some(s.cfg.skill_hint_min_score.unwrap_or(skillcmd::DEFAULT_HINT_SCORE)) } else { None },
                 embeddings: embedcfg::config(&s.cfg),
-                subagent: s.cfg.subagents.unwrap_or(true).then(|| ql_core::subagent::SubagentConfig {
-                    model: reg.role("subagent").unwrap_or(&model).to_string(),
-                    max_parallel: 4,
-                    max_steps: s.cfg.subagent_max_steps.unwrap_or(40),
+                subagent: s.cfg.subagents.unwrap_or(true).then(|| {
+                    let sub = reg.role("subagent").unwrap_or(&model).to_string();
+                    ql_core::subagent::SubagentConfig { max_parallel: subagent_parallel(&s.cfg, &sub), model: sub, max_steps: s.cfg.subagent_max_steps.unwrap_or(40) }
                 }),
                 max_steps: None,
                 role_prompt: None,

@@ -16,7 +16,7 @@ thinking = "toggle"
 thinking_params = { chat_template_kwargs = { enable_thinking = true } }
 efforts = ["low", "medium", "xhigh"]
 replay_reasoning = true
-notes = "Primary model: Qwen3.8-27B dense on llama-server (UD-Q4_K_XL)."
+notes = "Primary model and subagents: Qwen3.8-27B dense on llama-server (UD-Q4_K_XL, --parallel 4 --kv-unified)."
 
 [[model]]
 id = "qwen3.5-9b-mid-ctx:latest"
@@ -25,7 +25,7 @@ vision = false
 context = 65536
 thinking = "toggle"
 replay_reasoning = false
-notes = "Supporting text model: digests, utility, subagents (provisional)."
+notes = "Supporting text model: digests, utility (provisional)."
 
 [[model]]
 id = "qwen3-vl-8b-mid-ctx:latest"
@@ -46,7 +46,7 @@ notes = "Embeddings for skill and history search."
 [roles]
 main = "qwen3.8-27b"
 compact = "qwen3.8-27b"
-subagent = "qwen3.5-9b-mid-ctx:latest"
+subagent = "qwen3.8-27b"
 digest = "qwen3.5-9b-mid-ctx:latest"
 utility = "qwen3.5-9b-mid-ctx:latest"
 vision = "qwen3-vl-8b-mid-ctx:latest"
