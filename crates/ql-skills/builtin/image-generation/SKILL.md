@@ -18,7 +18,10 @@ kisslake gen image "<what to change>" --image input.png     # edit; up to 3 --im
 - One image per call. For variations, run it again with another `--seed`.
 - Sizes are multiples of 64 between 256 and 2048: `1024x1024` (default), `1344x768`
   (landscape), `768x1344` (portrait).
-- Editing keeps everything the prompt doesn't mention: say only what to change ("make the car blue").
+- Edits keep the input image's size unless you pass `--size`.
+- Edit prompts: name exactly which thing changes and what stays, e.g. "replace the mouse on the
+  floor with a red squirrel, keep the cat the same". A loose "change the mouse to a squirrel"
+  can change the wrong subject. Edit from the best earlier image, not from a failed attempt.
 
 ## Writing prompts
 

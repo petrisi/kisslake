@@ -13,8 +13,9 @@ pub enum GenCmd {
         #[arg(long = "image")]
         images: Vec<String>,
         /// Width x height in pixels, multiples of 64, e.g. 1024x1024, 1344x768, 768x1344.
-        #[arg(long, default_value = "1024x1024")]
-        size: String,
+        /// Default: 1024x1024, or for edits (--image) the size of the first image.
+        #[arg(long)]
+        size: Option<String>,
         /// Same seed + prompt + size = same image.
         #[arg(long)]
         seed: Option<u64>,
@@ -36,7 +37,12 @@ pub async fn run(cmd: GenCmd, cfg: &crate::config::Config) -> anyhow::Result<()>
     if images.len() > 3 {
         anyhow::bail!("at most 3 --image files");
     }
-    let (width, height) = parse_size(&size)?;
+    // Edits without --size send no size: the service keeps the reference image's size.
+    let size = match (size, images.is_empty()) {
+        (Some(s), _) => Some(parse_size(&s)?),
+        (None, true) => Some((1024, 1024)),
+        (None, false) => None,
+    };
     let reg = ql_provider::models::registry();
     let model = model.or_else(|| reg.role("image").map(String::from)).ok_or_else(|| anyhow::anyhow!("no `image` role in the model registry"))?;
     let ep_name = reg.lookup(&model).map(|m| m.endpoint.clone()).unwrap_or_else(|| "image".into());
@@ -44,7 +50,11 @@ pub async fn run(cmd: GenCmd, cfg: &crate::config::Config) -> anyhow::Result<()>
     let var = ep.api_key_env.clone().unwrap_or_else(|| "IMAGE_SERVICE_TOKEN".into());
     let token = std::env::var(&var).ok().filter(|t| !t.trim().is_empty()).ok_or_else(|| anyhow::anyhow!("{var} is not set: image generation is not available on this machine"))?;
 
-    let mut body = serde_json::json!({ "model": model, "prompt": prompt, "width": width, "height": height });
+    let mut body = serde_json::json!({ "model": model, "prompt": prompt });
+    if let Some((w, h)) = size {
+        body["width"] = w.into();
+        body["height"] = h.into();
+    }
     if let Some(s) = seed {
         body["seed"] = s.into();
     }
@@ -85,7 +95,8 @@ pub async fn run(cmd: GenCmd, cfg: &crate::config::Config) -> anyhow::Result<()>
     println!("[artifact] {}", path.display());
     let used = v.get("model_used").and_then(|x| x.as_str()).unwrap_or(&model);
     let seed_used = v.get("seed_used").map(|s| format!(", seed {s}")).unwrap_or_default();
-    println!("1 image ({width}x{height}) from {used} in {:.1?}{seed_used}", t.elapsed());
+    let dims = image::image_dimensions(&path).map(|(w, h)| format!("{w}x{h}")).unwrap_or_else(|_| "?".into());
+    println!("1 image ({dims}) from {used} in {:.1?}{seed_used}", t.elapsed());
     Ok(())
 }
 

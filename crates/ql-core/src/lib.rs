@@ -806,6 +806,10 @@ impl Agent {
         let opts = ql_memory::SearchOpts { project: Some(self.project.clone()), exclude_session: Some(self.log.id.clone()), limit: 3, qvec };
         let (s, l) = m.search(&q, &opts);
         drop(guard);
+        // Only sessions with a digest: without one the hint is a bare title + pointer, which
+        // doesn't change behaviour (qwenlake's history eval) and points at short or failed
+        // sessions (fewer than 2 turns are never digested).
+        let s: Vec<_> = s.into_iter().filter(|h| h.digest).collect();
         // Dense: hint only if the best item reaches the gate, and include only items close to it
         // (eval/history: fewer false hints and less noise than a flat threshold). Keyword-only: BM25 score.
         let best = s.iter().map(|h| h.similarity.unwrap_or(0.0)).chain(l.iter().map(|h| h.similarity.unwrap_or(0.0))).fold(0.0f32, f32::max);
