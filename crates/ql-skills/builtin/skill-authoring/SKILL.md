@@ -17,7 +17,7 @@ Run `kisslake skill paths` to see the library locations, highest precedence last
 
 - built-in (inside the binary, read-only; copy with `kisslake skill eject <name>` to customize)
 - packs: shared skill repositories synced with `kisslake skill sync` (default: the public
-  `qwenlake-skills` pack; config `skill_packs`)
+  `kisslake-skills` pack; config `skill_packs`)
 - user library: personal skills, usually a git repository
 - project: `.kisslake/skills/` in the current project (project-specific procedures)
 

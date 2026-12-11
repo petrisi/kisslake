@@ -22,7 +22,7 @@ pub const SAMPLE: &str = r#"# kisslake configuration
 # parallel_tools = true          # several `kisslake gen` calls in one reply run at the same time
 # tool_concurrency = 3           # at most this many of them at once
 # skill_dirs = ["~/src/my-skills"]         # user skill libraries (default: <config dir>/skills)
-# skill_packs = ["https://github.com/petrisi/qwenlake-skills"]   # git skill packs (`kisslake skill sync`)
+# skill_packs = ["https://github.com/petrisi/kisslake-skills"]   # git skill packs (`kisslake skill sync`)
 # skill_hints = true             # suggest matching skills to the agent when a turn starts
 # skill_hint_min_score = 8.0    # search score needed for a hint
 # knowledge_dir = "~/src/kisslake-knowledge"   # digests + learnings (git repo recommended)
@@ -56,7 +56,7 @@ pub struct Config {
     pub parallel_tools: Option<bool>,
     pub tool_concurrency: Option<usize>,
     pub skill_dirs: Option<Vec<String>>,
-    /// Git URLs of skill packs (`kisslake skill sync`); default: the qwenlake-skills repo.
+    /// Git URLs of skill packs (`kisslake skill sync`); default: the kisslake-skills repo.
     pub skill_packs: Option<Vec<String>>,
     pub skill_hints: Option<bool>,
     pub skill_hint_min_score: Option<f32>,
@@ -104,7 +104,7 @@ pub fn expand_home(p: &str) -> PathBuf {
     }
 }
 
-pub const DEFAULT_SKILL_PACK: &str = "https://github.com/petrisi/qwenlake-skills";
+pub const DEFAULT_SKILL_PACK: &str = "https://github.com/petrisi/kisslake-skills";
 
 /// Configured skill packs: (git URL, local folder under `<data dir>/kisslake/skill-packs`).
 pub fn skill_packs(cfg: &Config) -> Vec<(String, PathBuf)> {

@@ -884,8 +884,8 @@ async fn live_web_search_skill() {
     assert!(text.contains("0.") && text.contains("http"), "version and a source URL");
 }
 
-/// A skill from a skill folder (e.g. the qwenlake-skills dev checkout) used by a real model.
-///   QL_SKILL_DIR=…/qwenlake-skills/skills QL_LIVE_PROMPT="…" QL_EXPECT_CMD="portal-capture" \
+/// A skill from a skill folder (e.g. the kisslake-skills dev checkout) used by a real model.
+///   QL_SKILL_DIR=…/kisslake-skills/skills QL_LIVE_PROMPT="…" QL_EXPECT_CMD="portal-capture" \
 ///   cargo test -p ql-core --test live live_pack_skill -- --ignored --nocapture
 #[tokio::test]
 #[ignore]
