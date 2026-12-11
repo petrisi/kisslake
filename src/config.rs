@@ -14,6 +14,9 @@ pub const SAMPLE: &str = r#"# kisslake configuration
 # [endpoints.ollama]
 # url = "http://localhost:11434/v1"
 # slots = 1
+# [endpoints.image]               # image service for `kisslake gen image` (lake-image-service API)
+# url = "http://localhost:11445"
+# api_key_env = "IMAGE_SERVICE_TOKEN"
 # shell = "bash"                 # bash | pwsh (default: bash on Linux, pwsh on Windows)
 # sessions_dir = "/path/to/sessions"
 # compact_at = 160000            # auto-compact at this many context tokens (capped at 75% of the model window)
@@ -93,6 +96,8 @@ pub fn endpoints(cfg: &Config) -> std::collections::BTreeMap<String, Endpoint> {
     for (name, url) in [("llama", "http://localhost:8080/v1"), ("ollama", "http://localhost:11434/v1")] {
         m.insert(name.to_string(), Endpoint { url: url.into(), slots: None, api_key_env: None });
     }
+    // Image service (lake-image-service API: POST /generate), not a chat endpoint.
+    m.insert("image".into(), Endpoint { url: "http://localhost:11445".into(), slots: None, api_key_env: Some("IMAGE_SERVICE_TOKEN".into()) });
     m.extend(cfg.endpoints.clone().unwrap_or_default());
     m
 }

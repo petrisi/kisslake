@@ -6,6 +6,7 @@ pub const BUILTIN: &[(&str, &str)] = &[
     ("session-memory", include_str!("../builtin/session-memory/SKILL.md")),
     ("mcp", include_str!("../builtin/mcp/SKILL.md")),
     ("web-search", include_str!("../builtin/web-search/SKILL.md")),
+    ("image-generation", include_str!("../builtin/image-generation/SKILL.md")),
 ];
 
 #[cfg(test)]

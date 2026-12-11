@@ -65,7 +65,8 @@ efforts = ["low", "medium", "high"]
 subagent = "gemma4-26b-high-ctx:latest"
 ```
 
-Roles: `main`, `compact`, `subagent`, `digest`, `utility`, `embed`.
+Roles: `main`, `compact`, `subagent`, `digest`, `utility`, `embed`, `image` (`kisslake gen image`;
+endpoint `image` is an image service, key in `IMAGE_SERVICE_TOKEN`).
 List what Ollama has with `curl <ollama url without /v1>/api/tags`.
 
 ## Verifying changes

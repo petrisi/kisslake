@@ -35,6 +35,13 @@ context = 8192
 thinking = "none"
 notes = "Embeddings for skill and history search."
 
+[[model]]
+id = "flux-schnell"
+endpoint = "image"
+context = 0
+thinking = "none"
+notes = "Image generation (kisslake gen image): FLUX.1-schnell on lake-image-service, RTX 3090. ~10 s warm at 1024x1024, cold start +10-20 s. Apache-2.0."
+
 [roles]
 main = "qwen3.8-27b"
 compact = "qwen3.8-27b"
@@ -42,3 +49,4 @@ subagent = "qwen3.8-27b"
 digest = "qwen3.5-9b-mid-ctx:latest"
 utility = "qwen3.5-9b-mid-ctx:latest"
 embed = "bge-m3:latest"
+image = "flux-schnell"

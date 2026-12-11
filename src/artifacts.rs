@@ -14,6 +14,22 @@ pub fn artifacts_dir() -> PathBuf {
         .join(format!("cli-{}", chrono::Local::now().format("%Y%m%d")))
 }
 
+/// File stem from a prompt: `20261211-1432-lighthouse-at-dusk`.
+pub fn stem(prompt: &str) -> String {
+    let mut slug = String::new();
+    for c in prompt.to_lowercase().chars() {
+        if c.is_ascii_alphanumeric() {
+            slug.push(c);
+        } else if !slug.ends_with('-') && !slug.is_empty() {
+            slug.push('-');
+        }
+        if slug.len() >= 40 {
+            break;
+        }
+    }
+    format!("{}-{}", chrono::Local::now().format("%Y%m%d-%H%M%S"), slug.trim_end_matches('-'))
+}
+
 /// Write `bytes` to a NEW file `dir/<stem>.<ext>`, or `<stem>-2.<ext>`, `-3`, … if that name is
 /// taken: never overwrites, so parallel runs with the same name each keep their file.
 pub fn write_new(dir: &Path, stem: &str, ext: &str, bytes: &[u8]) -> std::io::Result<PathBuf> {

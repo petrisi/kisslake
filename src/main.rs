@@ -1,6 +1,7 @@
 mod artifacts;
 mod config;
 mod doctor;
+mod gencmd;
 mod embedcfg;
 mod historycmd;
 mod mcpcmd;
@@ -98,6 +99,11 @@ enum Cmd {
         #[command(subcommand)]
         what: webcmd::WebCmd,
     },
+    /// Generate images on the local image service; files go to the artifacts folder.
+    Gen {
+        #[command(subcommand)]
+        what: gencmd::GenCmd,
+    },
     /// Retrieval evaluation: measure skill search quality on a query set.
     Eval {
         #[command(subcommand)]
@@ -118,10 +124,8 @@ impl Settings {
     fn provider(&self) -> anyhow::Result<ql_provider::router::Router> {
         let mut eps: std::collections::BTreeMap<String, Arc<dyn Provider>> = std::collections::BTreeMap::new();
         for (name, e) in config::endpoints(&self.cfg) {
-            let key = match &e.api_key_env {
-                Some(var) => std::env::var(var).map_err(|_| anyhow::anyhow!("endpoint {name}: {var} is not set"))?,
-                None => String::new(),
-            };
+            // A missing key is not fatal here: a server that needs one answers 401 when used.
+            let key = e.api_key_env.as_ref().and_then(|var| std::env::var(var).ok()).unwrap_or_default();
             let client: Arc<dyn Provider> = Arc::new(OpenAiProvider::new(name.clone(), e.url, key)?);
             eps.insert(name, Arc::new(ql_provider::limit::LimitedProvider::new(client, e.slots.unwrap_or(1))));
         }
@@ -251,6 +255,7 @@ async fn real_main() -> anyhow::Result<()> {
         }
         Some(Cmd::Learn { action }) => historycmd::learn(action, &s.cfg),
         Some(Cmd::Web { what }) => webcmd::run(what).await,
+        Some(Cmd::Gen { what }) => gencmd::run(what, &s.cfg).await,
         Some(Cmd::Mcp { config, what }) => {
             let code = mcpcmd::run(what, mcpcmd::Opts { config }).await?;
             if code != 0 {
