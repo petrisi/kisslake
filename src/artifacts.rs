@@ -7,7 +7,7 @@ pub fn artifacts_dir() -> PathBuf {
     if let Some(d) = std::env::var_os("KISSLAKE_ARTIFACTS") {
         return PathBuf::from(d);
     }
-    dirs::data_local_dir()
+    ql_dirs::data_local_dir()
         .unwrap_or_else(|| PathBuf::from("."))
         .join("kisslake")
         .join("artifacts")

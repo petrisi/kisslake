@@ -89,7 +89,7 @@ fn hint(server: &Server) -> String {
 pub fn default_log_dir() -> std::path::PathBuf {
     match std::env::var_os("KISSLAKE_ARTIFACTS") {
         Some(d) => std::path::PathBuf::from(d),
-        None => dirs::data_local_dir().unwrap_or_else(std::env::temp_dir).join("kisslake").join("artifacts").join("mcp"),
+        None => ql_dirs::data_local_dir().unwrap_or_else(std::env::temp_dir).join("kisslake").join("artifacts").join("mcp"),
     }
 }
 

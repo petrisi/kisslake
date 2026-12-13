@@ -113,7 +113,7 @@ pub const DEFAULT_SKILL_PACK: &str = "https://github.com/petrisi/kisslake-skills
 
 /// Configured skill packs: (git URL, local folder under `<data dir>/kisslake/skill-packs`).
 pub fn skill_packs(cfg: &Config) -> Vec<(String, PathBuf)> {
-    let base = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(".")).join("kisslake").join("skill-packs");
+    let base = ql_dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(".")).join("kisslake").join("skill-packs");
     cfg.skill_packs
         .clone()
         .unwrap_or_else(|| vec![DEFAULT_SKILL_PACK.to_string()])
@@ -146,7 +146,7 @@ pub fn skill_roots(cfg: &Config, cwd: &std::path::Path) -> Vec<(ql_skills::Layer
 }
 
 pub fn config_dir() -> Option<PathBuf> {
-    dirs::config_dir().map(|d| d.join("kisslake"))
+    ql_dirs::config_dir().map(|d| d.join("kisslake"))
 }
 
 pub fn load() -> anyhow::Result<(Config, Vec<String>)> {

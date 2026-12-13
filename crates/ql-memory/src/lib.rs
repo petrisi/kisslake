@@ -27,8 +27,8 @@ pub struct Paths {
 
 impl Paths {
     pub fn new(knowledge: Option<PathBuf>, sessions: Option<PathBuf>) -> Self {
-        let data = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(".")).join("kisslake");
-        let cache = dirs::cache_dir().unwrap_or_else(|| data.clone()).join("kisslake");
+        let data = ql_dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(".")).join("kisslake");
+        let cache = ql_dirs::cache_dir().unwrap_or_else(|| data.clone()).join("kisslake");
         Paths {
             knowledge: knowledge.unwrap_or_else(|| data.join("knowledge")),
             sessions: sessions.unwrap_or_else(|| data.join("sessions")),

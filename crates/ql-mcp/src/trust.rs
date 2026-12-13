@@ -24,7 +24,7 @@ pub struct TrustFile {
 /// can't point it at a forged file. (Windows: the known-folder API, not %APPDATA%.)
 pub fn default_path() -> Option<PathBuf> {
     #[cfg(windows)]
-    let base = dirs::config_dir();
+    let base = ql_dirs::config_dir();
     #[cfg(target_os = "macos")]
     let base = passwd_home().map(|h| h.join("Library").join("Application Support"));
     #[cfg(all(unix, not(target_os = "macos")))]

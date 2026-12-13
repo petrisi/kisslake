@@ -574,7 +574,7 @@ pub fn check_file_write(path: &Path, mode: Mode, cwd: &Path) -> Verdict {
         return Verdict::new(Level::Confirm, "mcp-file", &shown, format!("changes {shown}, which trusts or adds MCP servers"));
     }
     if mode == Mode::Strict && path.exists() {
-        let config = dirs::config_dir().map(|d| d.join("kisslake"));
+        let config = ql_dirs::config_dir().map(|d| d.join("kisslake"));
         if !is_within(path, cwd) && !config.is_some_and(|c| is_within(path, &c)) {
             return Verdict::new(Level::Confirm, "overwrite-outside", &shown, format!("overwrites {shown}, outside the project folder (strict mode)"));
         }
@@ -1445,7 +1445,7 @@ mod tests {
         // creating a new file outside doesn't ask
         assert_eq!(w(&other.join("new.txt"), Mode::Strict), Level::Allow);
         // kisslake's own config folder is exempt
-        if let Some(cfg) = dirs::config_dir().map(|d| d.join("kisslake")) {
+        if let Some(cfg) = ql_dirs::config_dir().map(|d| d.join("kisslake")) {
             assert!(is_within(&cfg.join("config.toml"), &cfg));
         }
         // a symlink inside the project pointing outside counts as outside

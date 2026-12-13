@@ -893,7 +893,7 @@ impl App {
         let img = arboard::Clipboard::new().and_then(|mut c| c.get_image());
         match img {
             Ok(img) => {
-                let dir = dirs::data_local_dir().unwrap_or_else(|| ".".into()).join("kisslake").join("artifacts").join(if self.session.is_empty() { "cli" } else { &self.session });
+                let dir = ql_dirs::data_local_dir().unwrap_or_else(|| ".".into()).join("kisslake").join("artifacts").join(if self.session.is_empty() { "cli" } else { &self.session });
                 let path = dir.join(format!("paste-{}.png", chrono::Local::now().format("%Y%m%d-%H%M%S")));
                 let saved = std::fs::create_dir_all(&dir).map_err(|e| e.to_string()).and_then(|_| {
                     image::RgbaImage::from_raw(img.width as u32, img.height as u32, img.bytes.into_owned()).ok_or("bad clipboard image".to_string())?.save(&path).map_err(|e| e.to_string())

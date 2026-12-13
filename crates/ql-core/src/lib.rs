@@ -238,7 +238,7 @@ pub fn platform_summary() -> String {
 }
 
 pub fn default_sessions_dir() -> Option<PathBuf> {
-    dirs::data_local_dir().map(|d| d.join("kisslake").join("sessions"))
+    ql_dirs::data_local_dir().map(|d| d.join("kisslake").join("sessions"))
 }
 
 pub struct CoreHandle {
@@ -416,7 +416,7 @@ impl Agent {
             .iter()
             .find(|(k, _)| k == "KISSLAKE_ARTIFACTS")
             .map(|(_, v)| PathBuf::from(v))
-            .unwrap_or_else(|| dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(".")).join("kisslake").join("artifacts").join(&self.log.id))
+            .unwrap_or_else(|| ql_dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(".")).join("kisslake").join("artifacts").join(&self.log.id))
     }
 
     fn threshold(&self) -> u64 {
@@ -604,7 +604,7 @@ impl Agent {
                 let notify: Arc<dyn Fn(String) + Send + Sync> = Arc::new(move |m| {
                     let _ = ev.send(Event::Notice(m));
                 });
-                let logs = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(".")).join("kisslake").join("artifacts").join(&self.log.id);
+                let logs = ql_dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(".")).join("kisslake").join("artifacts").join(&self.log.id);
                 self.mcp_pool = ql_mcp::session::Pool::new(logs, Some(notify));
                 self.owns_mcp_pool = self.mcp_pool.is_some();
             }
@@ -640,7 +640,7 @@ impl Agent {
             ("KISSLAKE_MODEL".into(), self.cfg.model.clone()),
             (
                 "KISSLAKE_ARTIFACTS".into(),
-                dirs::data_local_dir()
+                ql_dirs::data_local_dir()
                     .unwrap_or_else(|| PathBuf::from("."))
                     .join("kisslake")
                     .join("artifacts")
@@ -1780,7 +1780,7 @@ impl Agent {
         let args: serde_json::Value = serde_json::from_str(&call.arguments).unwrap_or_default();
         let cmd = args["command"].as_str().unwrap_or("").to_string();
         let timeout = std::time::Duration::from_secs(args["timeout_secs"].as_u64().unwrap_or(7200).clamp(1, 24 * 3600));
-        let log_dir = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(".")).join("kisslake").join("artifacts").join(&self.log.id);
+        let log_dir = ql_dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(".")).join("kisslake").join("artifacts").join(&self.log.id);
         self.emit(Event::ToolStarted { call_id: call.id.clone(), name: call.name.clone(), arguments: call.arguments.clone() });
         let (output, is_error) = match self.jobs.start(cmd, self.tool_ctx(), timeout, log_dir, self.ev.clone(), self.cmd_tx.clone()) {
             Ok(j) => (

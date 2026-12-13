@@ -71,7 +71,7 @@ impl Server {
 
 /// The user's MCP config: `<config dir>/kisslake/mcp.json`.
 pub fn default_path() -> Option<PathBuf> {
-    dirs::config_dir().map(|d| d.join("kisslake").join("mcp.json"))
+    ql_dirs::config_dir().map(|d| d.join("kisslake").join("mcp.json"))
 }
 
 pub fn load(path: &Path) -> Result<Vec<Server>> {

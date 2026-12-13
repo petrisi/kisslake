@@ -1817,6 +1817,7 @@ dependencies = [
  "futures",
  "image",
  "ql-core",
+ "ql-dirs",
  "ql-embed",
  "ql-mcp",
  "ql-memory",
@@ -2608,6 +2609,7 @@ dependencies = [
  "futures",
  "image",
  "libc",
+ "ql-dirs",
  "ql-embed",
  "ql-mcp",
  "ql-memory",
@@ -2625,10 +2627,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "ql-embed"
+name = "ql-dirs"
 version = "0.1.0"
 dependencies = [
  "dirs",
+]
+
+[[package]]
+name = "ql-embed"
+version = "0.1.0"
+dependencies = [
+ "ql-dirs",
  "serde_json",
  "ureq",
 ]
@@ -2639,11 +2648,11 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "axum",
- "dirs",
  "getrandom 0.3.4",
  "http",
  "nix 0.32.0",
  "process-wrap",
+ "ql-dirs",
  "reqwest",
  "rmcp",
  "serde",
@@ -2659,7 +2668,7 @@ name = "ql-memory"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "dirs",
+ "ql-dirs",
  "ql-search",
  "regex",
  "serde",
@@ -2713,6 +2722,7 @@ dependencies = [
  "image",
  "pulldown-cmark",
  "ql-core",
+ "ql-dirs",
  "ql-memory",
  "ql-provider",
  "ratatui",

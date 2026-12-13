@@ -150,7 +150,7 @@ fn private_data_dirs() {
     {
         use std::os::unix::fs::PermissionsExt;
         use std::os::unix::fs::DirBuilderExt;
-        for base in [dirs::data_local_dir(), dirs::cache_dir()].into_iter().flatten() {
+        for base in [ql_dirs::data_local_dir(), ql_dirs::cache_dir()].into_iter().flatten() {
             let d = base.join("kisslake");
             if !d.exists() {
                 // First run: create it private (its parents with the usual mode), so nothing
