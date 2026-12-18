@@ -32,6 +32,7 @@ pub async fn run(
     let mut term = Terminal::new(TestBackend::new(w, h))?;
     let mut app = App::new(core.commands.clone(), model, provider);
     app.picker = Some(ratatui_image::picker::Picker::halfblocks());
+    let mut idle_now = true;
     for line in script.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
         let (cmd, arg) = line.split_once(' ').unwrap_or((line, ""));
         eprintln!("shot: {line}");
@@ -43,15 +44,16 @@ pub async fn run(
             }
             "key" => app.on_term(named_key(arg)?),
             "sleep" => {
-                pump(&mut app, &mut core, &mut approvals, Duration::from_millis(arg.parse()?), |_, _| false).await;
+                pump(&mut app, &mut core, &mut approvals, &mut idle_now, Duration::from_millis(arg.parse()?), |_, _| false).await;
             }
             "wait" => {
                 let mut parts = arg.split_whitespace();
                 let what = parts.next().unwrap_or("idle").to_string();
                 let name = if what == "tool" { parts.next().unwrap_or("").to_string() } else { String::new() };
                 let secs: u64 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(600);
-                let mut busy_seen = false;
-                let hit = pump(&mut app, &mut core, &mut approvals, Duration::from_secs(secs), |ev, approval| match what.as_str() {
+                // Already busy when the wait starts: the next Idle ends it.
+                let mut busy_seen = !idle_now;
+                let hit = pump(&mut app, &mut core, &mut approvals, &mut idle_now, Duration::from_secs(secs), |ev, approval| match what.as_str() {
                     "approval" => approval,
                     "idle" => {
                         if matches!(ev, Some(Event::State(s)) if *s != AgentState::Idle) {
@@ -86,6 +88,7 @@ async fn pump(
     app: &mut App,
     core: &mut CoreHandle,
     approvals: &mut Option<tokio::sync::mpsc::UnboundedReceiver<ql_core::safety::ApprovalRequest>>,
+    idle_now: &mut bool,
     limit: Duration,
     mut done: impl FnMut(Option<&Event>, bool) -> bool,
 ) -> bool {
@@ -98,6 +101,9 @@ async fn pump(
         tokio::select! {
             ev = core.events.recv() => {
                 let Some(ev) = ev else { return false };
+                if let Event::State(st) = &ev {
+                    *idle_now = *st == AgentState::Idle;
+                }
                 let hit = done(Some(&ev), false);
                 app.on_core(ev);
                 if hit { return true; }
@@ -202,6 +208,18 @@ pub fn html(buf: &Buffer, title: &str) -> String {
                 text.clear();
                 cur = Some(st);
             }
+            if matches!(c.symbol(), "▀" | "▄") {
+                // Half-block pixels: draw both halves as boxes, so rows touch despite the line height.
+                if let Some(prev) = cur.take() {
+                    line.push_str(&format!("<span style=\"{prev}\">{}</span>", esc(&text)));
+                }
+                text.clear();
+                let (top, bottom) = if c.symbol() == "▀" { (css(c.fg, FG), css(c.bg, BG)) } else { (css(c.bg, BG), css(c.fg, FG)) };
+                line.push_str(&format!(
+                    "<span style=\"display:inline-block;width:1ch;height:1.3em;vertical-align:top;background:linear-gradient({top} 50%,{bottom} 50%)\"></span>"
+                ));
+                continue;
+            }
             text.push_str(c.symbol());
         }
         if let Some(prev) = cur {
@@ -217,6 +235,7 @@ html,body{{margin:0;background:#111318}}
 .bar{{height:34px;display:flex;align-items:center;gap:8px;padding:0 14px;background:#2a2e37;font:13px system-ui,sans-serif;color:#9aa1ad}}
 .dot{{width:12px;height:12px;border-radius:50%}}
 .t{{margin-left:10px}}
+pre span{{display:inline-block;height:1.3em;vertical-align:top}}
 pre{{margin:0;padding:14px 18px;font:15px/1.3 "Cascadia Mono","DejaVu Sans Mono",Consolas,monospace;color:{FG};width:{w}ch}}
 </style></head><body><div class="win"><div class="bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span><span class="t">{t}</span></div><pre>{rows}</pre></div></body></html>"#,
         w = buf.area.width,

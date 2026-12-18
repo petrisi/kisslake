@@ -8,7 +8,7 @@ task needs them, and remembers what it learned across sessions.
 kisslake is the small sibling of [qwenlake](https://github.com/petrisi/qwenlake): six built-in
 tools, short prompts, and everything else as skills and CLI commands.
 
-![kisslake fixing a failing test: reasoning, the edit, the test run in the side pane, and the diff](docs/images/fix.png)
+![kisslake fixing a failing test: reasoning, the fix, and the test run in the side pane](docs/images/fix.png)
 
 - **Six tools, that's all**: `shell`, `read`, `edit`, `write`, `skill`, `agent`. Streaming
   reasoning, diffs in a side pane, and a message queue you can type into while the agent works.
@@ -131,7 +131,7 @@ kisslake gen image "<prompt>" [--image ref.png] [--size 1024x1024]
 
 ## Skills
 
-![A skill suggested, loaded and followed](docs/images/skill.png)
+![The image-generation skill suggested and loaded, an icon generated on the local image service, and the agent looking at it](docs/images/skill.png)
 
 Skills use the [Agent Skills](https://agentskills.io/specification) format: a folder with a
 `SKILL.md` (frontmatter `name`, `description`, optional `metadata`) plus optional `references/`,
@@ -142,7 +142,7 @@ BM25; at the start of a turn kisslake may suggest a clearly matching skill to th
 
 ## Safeguard
 
-![The safeguard asking before a recursive delete outside the project folder](docs/images/guard.png)
+![A Windows skill loaded, and the safeguard asking before a recursive delete outside the project folder](docs/images/guard.png)
 
 Every command the agent wants to run is parsed (pipes, `&&`, `$(…)`, `sudo`, `bash -c`,
 PowerShell's `-EncodedCommand` and more) and checked first:
