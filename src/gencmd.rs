@@ -1,4 +1,5 @@
-//! `kisslake gen image`: text-to-image on the local image service (lake-image-service on lianli).
+//! `kisslake gen image`: text-to-image and image editing on a local image service
+//! (API in docs/image-service.md).
 //! Prints `[artifact] <path>` for the saved file (the UI shows it inline).
 
 use clap::Subcommand;
@@ -47,8 +48,8 @@ pub async fn run(cmd: GenCmd, cfg: &crate::config::Config) -> anyhow::Result<()>
     let model = model.or_else(|| reg.role("image").map(String::from)).ok_or_else(|| anyhow::anyhow!("no `image` role in the model registry"))?;
     let ep_name = reg.lookup(&model).map(|m| m.endpoint.clone()).unwrap_or_else(|| "image".into());
     let ep = crate::config::endpoints(cfg).get(&ep_name).cloned().ok_or_else(|| anyhow::anyhow!("endpoint `{ep_name}` is not configured"))?;
-    let var = ep.api_key_env.clone().unwrap_or_else(|| "IMAGE_SERVICE_TOKEN".into());
-    let token = std::env::var(&var).ok().filter(|t| !t.trim().is_empty()).ok_or_else(|| anyhow::anyhow!("{var} is not set: image generation is not available on this machine"))?;
+    // The token is optional: a service on localhost may need none.
+    let token = ep.api_key_env.as_deref().and_then(|var| std::env::var(var).ok()).filter(|t| !t.trim().is_empty());
 
     let mut body = serde_json::json!({ "model": model, "prompt": prompt });
     if let Some((w, h)) = size {
@@ -73,11 +74,18 @@ pub async fn run(cmd: GenCmd, cfg: &crate::config::Config) -> anyhow::Result<()>
     let client = reqwest::Client::builder().connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(300)).build()?;
     let t = std::time::Instant::now();
     let url = format!("{}/generate", ep.url.trim_end_matches('/'));
-    let resp = client.post(&url).bearer_auth(token.trim()).json(&body).send().await.map_err(|e| anyhow::anyhow!("image service: {e}"))?;
+    let mut req = client.post(&url).json(&body);
+    if let Some(t) = &token {
+        req = req.bearer_auth(t.trim());
+    }
+    let resp = req.send().await.map_err(|e| anyhow::anyhow!("image service: {e}"))?;
     let status = resp.status();
     let v: serde_json::Value = resp.json().await.unwrap_or_default();
     if status.as_u16() == 503 {
         anyhow::bail!(BUSY);
+    }
+    if status.as_u16() == 401 && token.is_none() {
+        anyhow::bail!("image service: HTTP 401: set the token in the variable named by api_key_env in [endpoints.image] (default KISSLAKE_IMAGE_TOKEN)");
     }
     if !status.is_success() {
         let msg = v.get("error").and_then(|e| e.as_str()).unwrap_or("request failed");

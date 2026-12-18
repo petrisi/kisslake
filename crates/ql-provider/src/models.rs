@@ -188,7 +188,7 @@ mod tests {
         assert_eq!(q.endpoint, "llama", "unspecified fields keep built-in values");
         assert_eq!(r.lookup("my-new-model").unwrap().endpoint, "ollama");
         assert_eq!(r.role("utility"), Some("my-new-model"));
-        assert_eq!(r.role("main"), Some("qwen/qwen3.8-27b"));
+        assert_eq!(r.role("main"), Some("inkling-2-mini"));
     }
 
     #[test]

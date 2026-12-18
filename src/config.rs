@@ -4,8 +4,8 @@ use serde::Deserialize;
 use std::path::PathBuf;
 
 pub const SAMPLE: &str = r#"# kisslake configuration
-# model = "qwen/qwen3.8-27b"     # default: registry role "main"
-# effort = "medium"              # reasoning effort (default: the model's default_effort, low for qwen/qwen3.8-27b)
+# model = "inkling-2-mini"       # default: registry role "main"
+# effort = "medium"              # reasoning effort (default: the model's default_effort; `kisslake models` lists each model's efforts)
 # Model servers (OpenAI-compatible). Each registry model names one by `endpoint`.
 # slots = requests in flight at once (llama-server --parallel).
 # [endpoints.llama]
@@ -14,9 +14,9 @@ pub const SAMPLE: &str = r#"# kisslake configuration
 # [endpoints.ollama]
 # url = "http://localhost:11434/v1"
 # slots = 1
-# [endpoints.image]               # image service for `kisslake gen image` (lake-image-service API)
+# [endpoints.image]               # image service for `kisslake gen image` (API: docs/image-service.md)
 # url = "http://localhost:11445"
-# api_key_env = "IMAGE_SERVICE_TOKEN"
+# api_key_env = "KISSLAKE_IMAGE_TOKEN"   # bearer token, if the service needs one
 # shell = "bash"                 # bash | pwsh (default: bash on Linux, pwsh on Windows)
 # sessions_dir = "/path/to/sessions"
 # compact_at = 160000            # auto-compact at this many context tokens (capped at 75% of the model window)
@@ -96,8 +96,8 @@ pub fn endpoints(cfg: &Config) -> std::collections::BTreeMap<String, Endpoint> {
     for (name, url) in [("llama", "http://localhost:8080/v1"), ("ollama", "http://localhost:11434/v1")] {
         m.insert(name.to_string(), Endpoint { url: url.into(), slots: None, api_key_env: None });
     }
-    // Image service (lake-image-service API: POST /generate), not a chat endpoint.
-    m.insert("image".into(), Endpoint { url: "http://localhost:11445".into(), slots: None, api_key_env: Some("IMAGE_SERVICE_TOKEN".into()) });
+    // Image service (POST /generate, docs/image-service.md), not a chat endpoint.
+    m.insert("image".into(), Endpoint { url: "http://localhost:11445".into(), slots: None, api_key_env: Some("KISSLAKE_IMAGE_TOKEN".into()) });
     m.extend(cfg.endpoints.clone().unwrap_or_default());
     m
 }

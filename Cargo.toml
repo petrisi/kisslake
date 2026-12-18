@@ -6,12 +6,16 @@ resolver = "3"
 version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
+repository = "https://github.com/petrisi/kisslake"
 
 [package]
 name = "kisslake"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Terminal agent for coding and system maintenance on local models"
+readme = "README.md"
 
 [dependencies]
 base64 = "0.23.1"

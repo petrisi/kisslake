@@ -114,7 +114,7 @@ pub fn prepare(messages: &mut Vec<ql_provider::Message>, vision: bool, tool_imag
             let n = m.images.len();
             m.images.clear();
             m.content.push_str(&format!(
-                "\n[{n} image(s) not shown: the current model has no vision. Switch to a vision model (/model qwen/qwen3.8-27b) \
+                "\n[{n} image(s) not shown: the current model has no vision. Switch to a vision model (/model <id>) \
                  or delegate to a subagent.]"
             ));
             continue;
@@ -217,7 +217,7 @@ mod tests {
     #[test]
     fn copy_names_are_clean_and_short() {
         // Windows and Unix path forms: only the file name counts
-        assert_eq!(clean_name(r"C:\Users\Petri\winter storage\img\09 bars (v2).png"), "09_bars__v2_.png");
+        assert_eq!(clean_name(r"C:\Users\me\winter storage\img\09 bars (v2).png"), "09_bars__v2_.png");
         assert_eq!(clean_name("/home/u/img/kuva-ä.webp"), "kuva-_.webp");
         assert_eq!(clean_name("noext"), "noext.img");
         assert_eq!(clean_name(".hidden"), ".hidden.img");

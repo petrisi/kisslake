@@ -22,7 +22,7 @@ metadata:
 ## config.toml keys
 
 ```toml
-model = "qwen/qwen3.8-27b"        # default model (else registry role "main")
+model = "inkling-2-mini"          # default model (else registry role "main")
 effort = "medium"            # reasoning effort, sent only if the model supports it
 shell = "bash"               # bash | pwsh
 sessions_dir = "/path"       # session logs
@@ -50,7 +50,7 @@ Entries in `models.toml` merge field by field with the built-in entry of the sam
 
 ```toml
 [[model]]
-id = "qwen/qwen3.8-27b"
+id = "inkling-2-mini"
 context = 131072           # changes one field of the built-in entry
 
 [[model]]
@@ -66,7 +66,7 @@ subagent = "gemma4-26b-high-ctx:latest"
 ```
 
 Roles: `main`, `compact`, `subagent`, `digest`, `embed`, `image` (`kisslake gen image`;
-endpoint `image` is an image service, key in `IMAGE_SERVICE_TOKEN`).
+endpoint `image` is an image service, token in the variable named by `api_key_env`, default `KISSLAKE_IMAGE_TOKEN`).
 List what Ollama has with `curl <ollama url without /v1>/api/tags`.
 
 ## Verifying changes

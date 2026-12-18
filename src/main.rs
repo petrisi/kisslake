@@ -27,7 +27,7 @@ struct Cli {
     /// Model id (default: config `model`, else registry role "main").
     #[arg(long, short, global = true)]
     model: Option<String>,
-    /// Reasoning effort (qwen/qwen3.8-27b: low (default), medium, xhigh; only sent if the model supports it).
+    /// Reasoning effort, e.g. low, medium, high (`kisslake models` lists each model's; only sent if the model supports it).
     #[arg(long, global = true)]
     effort: Option<String>,
     /// Use the offline mock provider instead of the model servers.

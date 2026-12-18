@@ -136,7 +136,7 @@ mod tests {
             r#"kisslake gen image "a cat; rm -rf / | x > y" --size 1024*768"#,
             r#"kisslake gen image 'single quoted & prompt' --n 2"#,
             r#"kisslake.exe gen image "x""#,
-            r#"C:\Users\Petri\.local\opt\kisslake\kisslake.exe gen image "x""#,
+            r#"C:\Users\me\.local\opt\kisslake\kisslake.exe gen image "x""#,
             r#"/usr/local/bin/kisslake gen video "x" --duration 5"#,
             r#"kisslake gen image "x" --image winter-storage\img\09.png"#,
             r#"KISSLAKE gen image "x""#,
