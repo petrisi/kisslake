@@ -158,7 +158,7 @@ impl App {
             cmd,
             items: vec![Item::Notice(format!(
                 "Welcome to kisslake. Enter sends · {NEWLINE_KEYS} newline · Esc cancels · \
-                 type while the agent works to queue messages · !cmd runs a shell command · Alt+↑/↓ browse tool calls · \
+                 !cmd runs a shell command · Alt+↑/↓ browse tool calls · \
                  F2 side pane · /compact · /help"
             ))],
             tools: HashMap::new(),
@@ -1507,7 +1507,7 @@ impl App {
         let top = cursor.0.saturating_sub(h.saturating_sub(1));
         let text: Vec<Line> = if self.editor.is_empty() {
             vec![Line::styled(
-                if busy { "prompt — type to queue it for the agent's next step…" } else { "prompt — ask anything · !cmd runs a shell command · /help" },
+                if busy { "prompt — type to queue it for the agent's next step…" } else { "prompt — !cmd runs a shell command · /help" },
                 Style::default().fg(DIM),
             )]
         } else {
@@ -1727,6 +1727,10 @@ mod tests {
         let mut core = ql_core::spawn(Arc::new(MockProvider { delay: Duration::from_millis(2) }), cfg);
         let mut app = App::new(core.commands.clone(), "qwen4-max".into(), "mock".into());
         let mut term = Terminal::new(TestBackend::new(110, 34)).unwrap();
+        term.draw(|f| app.draw(f)).unwrap();
+        let start = screen(&term);
+        assert!(start.contains("!cmd runs a shell command"), "{start}");
+        assert!(!start.contains("ask anything") && !start.contains("queue"), "start screen should be clean:\n{start}");
 
         type_str(&mut app, "please run the date command");
         app.on_term(key(KeyCode::Enter));
@@ -1750,6 +1754,7 @@ mod tests {
                 term.draw(|f| app.draw(f)).unwrap();
                 let mid = screen(&term);
                 assert!(mid.contains("queued"), "queue chip should be visible:\n{mid}");
+                assert!(mid.contains("type to queue it"), "busy placeholder should explain queueing:\n{mid}");
             }
             if idle {
                 idles += 1;
