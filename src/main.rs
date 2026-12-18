@@ -357,6 +357,12 @@ async fn real_main() -> anyhow::Result<()> {
             let (mut cfg, mut approvals_rx) = (cfg, approvals_rx);
             loop {
                 let core = ql_core::spawn(provider.clone(), cfg.clone());
+                #[cfg(feature = "screenshots")]
+                if let Ok(script) = std::env::var("KISSLAKE_SHOT_SCRIPT") {
+                    let script = std::fs::read_to_string(&script)?;
+                    let title = std::env::var("KISSLAKE_SHOT_TITLE").unwrap_or_else(|_| "kisslake".into());
+                    return ql_tui::shot::run(core, model.clone(), name.clone(), Some(approvals_rx), &script, &title).await;
+                }
                 let next = ql_tui::run(core, model.clone(), name.clone(), Some(approvals_rx), picker_paths.clone()).await?;
                 // `/sessions` → Enter: resume the chosen session in a fresh core.
                 let Some(path) = next else { return Ok(()) };

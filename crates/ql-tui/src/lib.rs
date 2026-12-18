@@ -5,6 +5,8 @@ mod editor;
 mod markdown;
 mod paste;
 pub mod picker;
+#[cfg(feature = "screenshots")]
+pub mod shot;
 mod wrap;
 
 use crossterm::event::{
