@@ -30,9 +30,9 @@ pub const SAMPLE: &str = r#"# kisslake configuration
 # skill_hint_min_score = 8.0    # search score needed for a hint
 # knowledge_dir = "~/src/kisslake-knowledge"   # digests + learnings (git repo recommended)
 # knowledge_sync = true          # git pull at start, commit + push digests/learnings (default: on if it is a repo)
-# digests = true                 # write a digest of each session (idle, exit, catch-up)
-# digest_idle_minutes = 10
-# digest_catch_up = 3            # earlier sessions to digest at start
+# digests = true                 # write a digest of each session when it ends
+# digest_idle_minutes = 0        # also refresh it after this many idle minutes (0 = off)
+# digest_catch_up = 0            # earlier sessions without a digest to digest at start (0 = off)
 # history_hints = true           # suggest relevant past sessions/learnings on the first message
 # history_hint_min_score = 25.0
 # embeddings = true              # semantic search with the registry's `embed` model

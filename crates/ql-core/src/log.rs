@@ -92,6 +92,9 @@ pub enum Entry {
         /// while the cache should be warm, else 0): compare with `usage.cached_tokens`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         expected_cached: Option<u64>,
+        /// Requests other than the conversation's own: "digest" or "compaction".
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        kind: Option<String>,
     },
     Note { text: String },
 }
@@ -287,7 +290,7 @@ mod tests {
         }
         let new = vec![
             Entry::Assistant { id: "a1".into(), model: "m".into(), reasoning: None, text: "hi".into(), tool_calls: vec![], finish_reason: None, interrupted: false, ts: Some(Utc::now()) },
-            Entry::Usage { model: "m".into(), usage: Usage::default(), ts: Some(Utc::now()), expected_cached: Some(5) },
+            Entry::Usage { model: "m".into(), usage: Usage::default(), ts: Some(Utc::now()), expected_cached: Some(5), kind: None },
             Entry::UnloadRequested { id: "r1".into(), name: "x".into(), target: "t1".into(), note: Some("n".into()) },
             Entry::UnloadCancelled { name: "x".into() },
         ];

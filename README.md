@@ -172,11 +172,12 @@ parallel, up to the endpoint's `slots`.
 
 ## Memory across sessions
 
-Each session gets a short digest (what was done, what was learned). Durable facts become
+When a session ends, the agent writes a short digest of it (what was done, what was learned); Ctrl+C
+skips it, and `kisslake history digest --missing` writes any that are missing. Durable facts become
 **learnings**, recorded by the agent or proposed from digests for you to accept (`/learnings`).
 On the first message of a session, matching learnings and past sessions are offered to the agent.
 Point `knowledge_dir` at a private git repo to share memory between machines. Secrets are masked
-before anything is digested or indexed.
+before anything is saved there or indexed.
 
 ## Compaction
 

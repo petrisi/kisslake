@@ -157,9 +157,9 @@ pub struct MemoryConfig {
     /// Knowledge folder is a git repo: pull at start, commit + push after writing.
     pub sync: bool,
     pub digests: bool,
-    /// Write the current session's digest after this many idle minutes.
+    /// Also refresh the running session's digest after this many idle minutes (0 = only at exit).
     pub idle_minutes: u64,
-    /// At start, digest up to this many earlier sessions that lack an up-to-date digest.
+    /// At start, digest up to this many earlier sessions that lack an up-to-date digest (0 = none).
     pub catch_up: usize,
     /// Minimum score for the session-start history hint; `None` disables hints.
     pub hint_min_score: Option<f32>,
@@ -294,6 +294,8 @@ struct Agent {
     /// Turn count at the last failed digest: idle retries wait for new turns (a failing provider
     /// would otherwise get the whole transcript again every idle period).
     digest_failed_at: Arc<std::sync::atomic::AtomicUsize>,
+    /// Token use of idle digests, waiting to be logged.
+    digest_usage: Arc<std::sync::Mutex<Vec<(String, Usage)>>>,
     history_hinted: bool,
     project: String,
     embedder: Arc<std::sync::RwLock<Option<Arc<ql_embed::Embedder>>>>,
@@ -379,6 +381,7 @@ impl Agent {
             digested_turns: Default::default(),
             digest_running: Default::default(),
             digest_failed_at: Default::default(),
+            digest_usage: Default::default(),
             history_hinted: false,
             project: String::new(),
             embedder,
@@ -509,8 +512,9 @@ impl Agent {
     }
 
     async fn main_loop(&mut self) {
-        let idle = self.cfg.memory.as_ref().filter(|m| m.digests).map(|m| std::time::Duration::from_secs(m.idle_minutes.max(1) * 60));
+        let idle = self.cfg.memory.as_ref().filter(|m| m.digests && m.idle_minutes > 0).map(|m| std::time::Duration::from_secs(m.idle_minutes * 60));
         while !self.shutdown {
+            self.log_digest_usage();
             if (!self.queue.is_empty() || !self.job_queue.is_empty()) && !self.queue_paused {
                 self.busy = true;
                 self.run_turn().await;
@@ -672,7 +676,6 @@ impl Agent {
                         Ok(r) => written.push(r.path),
                         Err(e) => {
                             let _ = ev.send(Event::Notice(format!("digest of earlier session {} failed: {e}", info.id)));
-                            break;
                         }
                     }
                 }
@@ -715,13 +718,17 @@ impl Agent {
             self.embedder.clone(),
             self.digest_failed_at.clone(),
         );
+        let digest_usage = self.digest_usage.clone();
         running.store(true, std::sync::atomic::Ordering::Relaxed);
         tokio::spawn(async move {
             if let Some(info) = ql_memory::read_session(&path) {
                 match digest::write(&*provider, &info, &mc.paths.knowledge).await {
                     Ok(r) => {
                         done.store(info.turns, std::sync::atomic::Ordering::Relaxed);
-                        let _ = ev.send(Event::Notice(format!("session digest saved: {}", r.title)));
+                        let _ = ev.send(Event::Notice(format!("session digest saved: {}{}", r.title, digest::describe_usage(r.usage.as_ref()))));
+                        if let Some(u) = r.usage {
+                            digest_usage.lock().unwrap().push((r.model.clone(), u));
+                        }
                         let n = ql_memory::proposals::pending(&mc.paths.knowledge).iter().filter(|p| p.session == info.id).count();
                         if n > 0 {
                             let _ = ev.send(Event::Notice(format!("{n} proposed learning(s) from this session — /learnings to review")));
@@ -758,31 +765,80 @@ impl Agent {
             }
             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
         }
-        if !self.needs_digest() {
-            return self.final_sync().await;
+        self.log_digest_usage();
+        if self.needs_digest() {
+            self.emit(Event::State(AgentState::Digesting));
+            match self.write_digest().await {
+                Some(Ok(msg)) => self.emit(Event::Notice(format!("session digest saved: {msg}"))),
+                Some(Err(e)) => self.error(format!("session digest failed: {e}")),
+                None => self.emit(Event::Notice("session digest skipped".into())),
+            }
         }
-        let (Some(mc), Some(path)) = (self.cfg.memory.clone(), self.log.path.clone()) else { return };
-        let Some(info) = ql_memory::read_session(&path) else { return };
-        self.emit(Event::State(AgentState::Digesting));
+        self.final_sync().await;
+    }
+
+    /// Ask for the digest in the session's own context; if that does not fit or the reply is
+    /// unusable, once from the condensed log. None: cancelled.
+    async fn write_digest(&mut self) -> Option<Result<String, String>> {
+        let (Some(mc), Some(path)) = (self.cfg.memory.clone(), self.log.path.clone()) else { return None };
+        let Some(info) = ql_memory::read_session(&path) else { return Some(Err(format!("cannot read {}", path.display()))) };
+        let full = self.context_digest_request();
+        let mut error = "it does not fit the model's context".to_string();
+        if digest::fits(&full) {
+            match self.try_digest(full, &info, &mc.paths.knowledge).await? {
+                Ok(msg) => return Some(Ok(msg)),
+                Err(e) => error = e,
+            }
+        }
+        self.record(Entry::Note { text: format!("digest from the full context failed ({error}); using the condensed log") });
+        match digest::transcript_request(&info) {
+            Ok(req) => self.try_digest(req, &info, &mc.paths.knowledge).await,
+            Err(e) => Some(Err(e)),
+        }
+    }
+
+    /// The session's next request plus the digest instruction, so the server can reuse the
+    /// context it already holds.
+    fn context_digest_request(&self) -> ChatRequest {
+        let mut req = self.chat_request();
+        req.messages.push(ql_provider::Message::user(digest::context_prompt()));
+        req
+    }
+
+    /// Run one digest request, log its tokens and save the reply. None: cancelled.
+    async fn try_digest(&mut self, req: ChatRequest, info: &ql_memory::SessionInfo, knowledge: &std::path::Path) -> Option<Result<String, String>> {
         let provider = self.provider.clone();
-        let knowledge = mc.paths.knowledge.clone();
-        let work = digest::write(&*provider, &info, &knowledge);
+        let model = req.model.clone();
+        let work = digest::run(&*provider, req);
         tokio::pin!(work);
-        let result = loop {
+        let (text, usage) = loop {
             tokio::select! {
-                r = &mut work => break Some(r),
+                r = &mut work => break r,
                 c = self.cmd_rx.recv() => match c {
-                    Some(Command::Cancel) | Some(Command::Shutdown) | None => break None,
+                    Some(Command::Cancel) | Some(Command::Shutdown) | None => return None,
                     _ => {}
                 },
             }
         };
-        match result {
-            Some(Ok(r)) => self.emit(Event::Notice(format!("session digest saved: {}", r.title))),
-            Some(Err(e)) => self.emit(Event::Notice(format!("session digest failed: {e}"))),
-            None => self.emit(Event::Notice("session digest skipped".into())),
+        let used = digest::describe_usage(usage.as_ref());
+        if let Some(u) = usage {
+            self.extra_usage("digest", &model, u);
         }
-        self.final_sync().await;
+        Some(text.and_then(|t| digest::save(&t, &model, info, knowledge)).map(|(_, title)| format!("{title}{used}")))
+    }
+
+    /// Log and total the tokens of a request outside the conversation (digest, compaction).
+    fn extra_usage(&mut self, kind: &str, model: &str, u: Usage) {
+        self.total.add(&u);
+        self.record(Entry::Usage { model: model.to_string(), usage: u.clone(), ts: Some(chrono::Utc::now()), expected_cached: None, kind: Some(kind.into()) });
+        self.emit(Event::Usage { last: u, total: self.total.clone() });
+    }
+
+    fn log_digest_usage(&mut self) {
+        let used = std::mem::take(&mut *self.digest_usage.lock().unwrap());
+        for (model, u) in used {
+            self.extra_usage("digest", &model, u);
+        }
     }
 
     async fn final_sync(&self) {
@@ -1031,20 +1087,25 @@ impl Agent {
         )
     }
 
-    async fn request(&mut self) -> Step {
+    /// The conversation as the next request to the session's model.
+    fn chat_request(&self) -> ChatRequest {
         let info = models::lookup(&self.cfg.model);
-        let expected_cached = self.before_request();
-        let started = std::time::Instant::now();
         let mut messages = project(&self.log.entries, &self.system_prompt());
         vision::prepare(&mut messages, info.map(|i| i.vision).unwrap_or(false), info.map(|i| i.tool_images).unwrap_or(true));
-        self.last_request_chars = message_chars(&messages);
-        let req = ChatRequest {
+        ChatRequest {
             model: self.cfg.model.clone(),
             messages,
             tools: self.tool_definitions(),
             extra: models::registry().thinking_extra(&self.cfg.model, self.cfg.effort.as_deref()),
             replay_reasoning: info.map(|i| i.replay_reasoning).unwrap_or(true),
-        };
+        }
+    }
+
+    async fn request(&mut self) -> Step {
+        let expected_cached = self.before_request();
+        let started = std::time::Instant::now();
+        let req = self.chat_request();
+        self.last_request_chars = message_chars(&req.messages);
         self.emit(Event::State(AgentState::Waiting));
         let mut rx = self.provider.stream_chat(req);
 
@@ -1144,7 +1205,7 @@ impl Agent {
         self.emit(Event::AssistantDone { interrupted: partial });
         if let Some(u) = usage {
             self.total.add(&u);
-            self.record(Entry::Usage { model: self.cfg.model.clone(), usage: u.clone(), ts: Some(chrono::Utc::now()), expected_cached });
+            self.record(Entry::Usage { model: self.cfg.model.clone(), usage: u.clone(), ts: Some(chrono::Utc::now()), expected_cached, kind: None });
             self.last_request = Some((started, self.cfg.model.clone(), self.log.entries.len(), u.prompt_tokens));
             self.last_ctx_tokens = u.prompt_tokens + u.completion_tokens;
             self.overhead_tokens = u.prompt_tokens.saturating_sub(self.last_request_chars as u64 / 3);
@@ -1251,9 +1312,7 @@ impl Agent {
             }
         }
         if let Some(u) = usage {
-            self.total.add(&u);
-            self.record(Entry::Usage { model: model.clone(), usage: u.clone(), ts: Some(chrono::Utc::now()), expected_cached: None });
-            self.emit(Event::Usage { last: u, total: self.total.clone() });
+            self.extra_usage("compaction", &model, u);
         }
         let missing_sections = ["## Goal", "## Next steps"].iter().any(|h| !summary.contains(h));
         if error.is_some() || summary.trim().len() < 200 || missing_sections {
@@ -2711,6 +2770,83 @@ mod tests {
         assert!(evs.iter().any(|e| matches!(e, Event::Notice(n) if n.contains("retrying (1/2)"))));
         assert!(evs.iter().any(|e| matches!(e, Event::TextDelta(t) if t == "complete answer")));
         assert!(!evs.iter().any(|e| matches!(e, Event::Error(_))));
+    }
+
+    /// Answers normally; digest requests get the scripted replies in order. Keeps every request.
+    struct DigestProvider(std::sync::Mutex<Vec<ChatRequest>>, std::sync::Mutex<VecDeque<String>>);
+    impl ql_provider::Provider for DigestProvider {
+        fn name(&self) -> &str {
+            "digests"
+        }
+        fn stream_chat(&self, r: ChatRequest) -> mpsc::Receiver<Result<StreamEvent, ql_provider::ProviderError>> {
+            let digest = r.messages.last().is_some_and(|m| m.content.contains("archival digest") || m.content.contains("Write the digest now"));
+            self.0.lock().unwrap().push(r);
+            let text = if digest { self.1.lock().unwrap().pop_front().unwrap_or_default() } else { "ok".into() };
+            let (tx, rx) = mpsc::channel(8);
+            tokio::spawn(async move {
+                let _ = tx.send(Ok(StreamEvent::TextDelta(text))).await;
+                let _ = tx.send(Ok(StreamEvent::Finish("stop".into()))).await;
+                let _ = tx.send(Ok(StreamEvent::Usage(Usage { prompt_tokens: 1000, completion_tokens: 50, cached_tokens: 900, reasoning_tokens: 0 }))).await;
+            });
+            rx
+        }
+    }
+
+    /// One turn, then exit: the requests, the events after the turn, the digest files and the log.
+    async fn digest_at_exit(replies: &[&str]) -> (Vec<ChatRequest>, Vec<Event>, usize, Vec<Entry>) {
+        let dir = std::env::temp_dir().join(format!("ql-digest-{}", new_id()));
+        let paths = ql_memory::Paths { sessions: dir.join("sessions"), knowledge: dir.join("knowledge"), index: dir.join("index") };
+        std::fs::create_dir_all(&paths.sessions).unwrap();
+        let p = Arc::new(DigestProvider(Default::default(), std::sync::Mutex::new(replies.iter().map(|s| s.to_string()).collect())));
+        let mut c = cfg();
+        c.sessions_dir = Some(paths.sessions.clone());
+        c.memory = Some(MemoryConfig { paths: paths.clone(), sync: false, digests: true, idle_minutes: 0, catch_up: 0, hint_min_score: None });
+        let mut h = spawn(p.clone(), c);
+        h.commands.send(Command::Submit("hello".into())).unwrap();
+        collect_until_idle(&mut h, 1).await;
+        h.commands.send(Command::Shutdown).unwrap();
+        let mut evs = vec![];
+        while let Ok(Some(e)) = tokio::time::timeout(Duration::from_secs(20), h.events.recv()).await {
+            let end = matches!(e, Event::Exited);
+            evs.push(e);
+            if end {
+                break;
+            }
+        }
+        let files = ql_memory::files::digest_files(&paths.knowledge).len();
+        let log = sessions::load_entries(&ql_memory::session_files(&paths.sessions)[0]).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        (std::mem::take(&mut *p.0.lock().unwrap()), evs, files, log)
+    }
+
+    const DIGEST: &str = "TITLE: Say hello\nTAGS: greeting\n\n## Goal\nhello\n## Outcome\ndone\n## Learned\nnone";
+
+    fn digest_records(log: &[Entry]) -> usize {
+        log.iter().filter(|e| matches!(e, Entry::Usage { kind: Some(k), .. } if k == "digest")).count()
+    }
+
+    #[tokio::test]
+    async fn exit_digest_extends_the_session_context() {
+        let (reqs, evs, files, log) = digest_at_exit(&[DIGEST]).await;
+        assert_eq!((reqs.len(), files, digest_records(&log)), (2, 1, 1));
+        // Same prefix as the conversation's own request, so the server's cache applies.
+        let (turn, digest) = (&reqs[0], &reqs[1]);
+        for (a, b) in turn.messages.iter().zip(&digest.messages) {
+            assert_eq!(a.content, b.content);
+        }
+        assert_eq!(digest.messages.len(), turn.messages.len() + 2, "the reply, then the instruction");
+        assert_eq!(serde_json::to_string(&turn.tools).unwrap(), serde_json::to_string(&digest.tools).unwrap());
+        assert!(evs.iter().any(|e| matches!(e, Event::Notice(n) if n == "session digest saved: Say hello · 1.0k tokens in (90% cached), 50 out")));
+    }
+
+    #[tokio::test]
+    async fn unusable_digest_falls_back_once_without_showing_the_reply() {
+        let (reqs, _, files, log) = digest_at_exit(&["Sure, let me continue.", DIGEST]).await;
+        assert_eq!((reqs.len(), files, digest_records(&log)), (3, 1, 2));
+        assert!(reqs[2].messages[1].content.contains("<transcript>"));
+        let (reqs, evs, files, _) = digest_at_exit(&["Sure, let me continue.", "Still going.", DIGEST]).await;
+        assert_eq!((reqs.len(), files), (3, 0), "one fallback only");
+        assert!(evs.iter().any(|e| matches!(e, Event::Error(m) if m.contains("session digest failed") && !m.contains("Still going"))));
     }
 
     #[test]

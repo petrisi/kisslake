@@ -175,7 +175,8 @@ pub async fn history(cmd: HistoryCmd, cfg: &Config, provider: impl FnOnce() -> a
             for info in targets {
                 match ql_core::digest::write(&*provider, &info, &p.knowledge).await {
                     Ok(r) => {
-                        println!("{} → {}", info.id, r.title);
+                        let from = if r.condensed { " · from the condensed log" } else { "" };
+                        println!("{} → {}{}{from}", info.id, r.title, ql_core::digest::describe_usage(r.usage.as_ref()));
                         written.push(r.path);
                     }
                     Err(e) => println!("{}: failed: {e}", info.id),

@@ -137,7 +137,7 @@ pub fn render_transcript(info: &SessionInfo, max_chars: usize) -> String {
                 let st = if e["is_error"].as_bool() == Some(true) { "error" } else { "ok" };
                 format!("[{} → {st}] {}\n", e["name"].as_str().unwrap_or(""), trunc(e["output"].as_str().unwrap_or(""), 1200))
             }
-            "context_edit" if e["kind"] == "compact" => format!("[context compacted; summary]\n{}\n", trunc(e["replacement"].as_str().unwrap_or(""), 6000)),
+            "context_edit" if e["kind"] == "compact" => format!("[context compacted; summary]\n{}\n", e["replacement"].as_str().unwrap_or("")),
             _ => continue,
         };
         out.push_str(&line);
