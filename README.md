@@ -91,7 +91,7 @@ kisslake sessions [--here] [--all]      # earlier sessions (--all includes subag
 kisslake config | models                # sample config.toml | effective registry and endpoints
 kisslake skill list | search <q> | show <name> | validate [dir] | paths | sync | eject <name>
 kisslake history search <q> | show <id> | digest <id>|--missing | reindex | paths
-kisslake learn add "<fact>" --subject a,b | search | list | proposed | accept | reject | verify | rm
+kisslake learn add "<fact>"|- --subject a,b | search | list | proposed | accept | reject | verify | rm
 kisslake mcp servers | tools <server> | schema <server> <tool> | call <server> <tool> '<json>'
 kisslake web search "<query>" | scrape <url> | images "<query>"
 kisslake gen image "<prompt>" [--image ref.png] [--size 1024x1024]

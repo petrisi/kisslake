@@ -44,10 +44,8 @@ context = 0
 thinking = "none"
 notes = "Image generation and editing (kisslake gen image [--image]): FLUX.2-klein-4B on the image service (see docs/image-service.md). On an RTX 3090 at 1024x1024: ~2.5 s warm, ~11 s cold. Apache-2.0."
 
+# `compact`, `subagent` and `digest` use the main model unless set here.
 [roles]
 main = "inkling-2-mini"
-compact = "inkling-2-mini"
-subagent = "inkling-2-mini"
-digest = "inkling-2-mini"
 embed = "bge-m3:latest"
 image = "flux2-klein-4b"

@@ -427,7 +427,7 @@ async fn live_cross_session_memory() {
 #[ignore]
 async fn live_subagents_parallel() {
     let model = live_model();
-    let sub_model = role("KL_SUB_MODEL", "subagent");
+    let sub_model = std::env::var("KL_SUB_MODEL").unwrap_or_else(|_| model.clone());
     let dir = std::env::temp_dir().join(format!("ql-sub-{}", ql_core::log::new_id()));
     let services = [("orders", 8081, "orders_pg"), ("billing", 8442, "ledger_mysql"), ("search", 9200, "opensearch_cluster")];
     for (name, port, db) in services {
@@ -806,7 +806,7 @@ async fn live_digest_proposals() {
     };
     let k = std::env::temp_dir().join(format!("ql-digprop-{}", ql_core::log::new_id()));
     let p = provider();
-    let r = ql_core::digest::write(&*p, &info, &k).await.unwrap();
+    let r = ql_core::digest::write(&*p, &info, &k, &live_model()).await.unwrap();
     let d = ql_memory::files::read_digest(&r.path).unwrap();
     let props = ql_memory::proposals::from_digest(&d);
     eprintln!("title: {}", r.title);

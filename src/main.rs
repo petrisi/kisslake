@@ -237,6 +237,9 @@ async fn real_main() -> anyhow::Result<()> {
             for (r, m) in &reg.roles {
                 println!("  {r:<11} {m}");
             }
+            for r in ["compact", "subagent", "digest"].into_iter().filter(|r| reg.role(r).is_none()) {
+                println!("  {r:<11} (the main model)");
+            }
             Ok(())
         }
         Some(Cmd::Sessions { here, all, limit }) => {
@@ -251,7 +254,7 @@ async fn real_main() -> anyhow::Result<()> {
         }
         Some(Cmd::Skill { action }) => skillcmd::run(action, &s.cfg),
         Some(Cmd::History { action }) => {
-            historycmd::history(action, &s.cfg, || Ok(Arc::new(s.provider()?) as Arc<dyn Provider>)).await
+            historycmd::history(action, &s.cfg, &model, || Ok(Arc::new(s.provider()?) as Arc<dyn Provider>)).await
         }
         Some(Cmd::Learn { action }) => historycmd::learn(action, &s.cfg),
         Some(Cmd::Web { what }) => webcmd::run(what).await,

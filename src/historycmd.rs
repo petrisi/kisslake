@@ -45,6 +45,8 @@ pub enum HistoryCmd {
 pub enum LearnCmd {
     /// Record a durable fact. Refuses near-duplicates unless --update or --force.
     Add {
+        /// The fact, or `-` to read it from standard input (a shell changes `$`, backticks and
+        /// quotes inside "…").
         fact: String,
         /// What it is about: hosts, services, tools, projects (comma-separated).
         #[arg(long, value_delimiter = ',', required = true)]
@@ -117,7 +119,7 @@ fn find_session(p: &Paths, prefix: &str) -> anyhow::Result<ql_memory::SessionInf
     }
 }
 
-pub async fn history(cmd: HistoryCmd, cfg: &Config, provider: impl FnOnce() -> anyhow::Result<std::sync::Arc<dyn ql_provider::Provider>>) -> anyhow::Result<()> {
+pub async fn history(cmd: HistoryCmd, cfg: &Config, model: &str, provider: impl FnOnce() -> anyhow::Result<std::sync::Arc<dyn ql_provider::Provider>>) -> anyhow::Result<()> {
     let p = paths(cfg);
     match cmd {
         HistoryCmd::Search { query, here, all, limit } => {
@@ -173,7 +175,7 @@ pub async fn history(cmd: HistoryCmd, cfg: &Config, provider: impl FnOnce() -> a
             };
             let mut written = vec![];
             for info in targets {
-                match ql_core::digest::write(&*provider, &info, &p.knowledge).await {
+                match ql_core::digest::write(&*provider, &info, &p.knowledge, model).await {
                     Ok(r) => {
                         let from = if r.condensed { " · from the condensed log" } else { "" };
                         println!("{} → {}{}{from}", info.id, r.title, ql_core::digest::describe_usage(r.usage.as_ref()));
@@ -205,10 +207,21 @@ pub async fn history(cmd: HistoryCmd, cfg: &Config, provider: impl FnOnce() -> a
     Ok(())
 }
 
+/// The fact given on the command line, or all of `input` for `-`.
+fn fact_text(arg: String, input: &mut dyn std::io::Read) -> anyhow::Result<String> {
+    if arg != "-" {
+        return Ok(arg);
+    }
+    let mut s = String::new();
+    input.read_to_string(&mut s)?;
+    Ok(s.trim_start_matches('\u{feff}').to_string())
+}
+
 pub fn learn(cmd: LearnCmd, cfg: &Config) -> anyhow::Result<()> {
     let p = paths(cfg);
     match cmd {
         LearnCmd::Add { fact, subject, scope, host, update, force } => {
+            let fact = fact_text(fact, &mut std::io::stdin())?;
             let fact = ql_memory::redact::redact(fact.trim());
             if fact.is_empty() {
                 anyhow::bail!("empty fact");
@@ -492,4 +505,14 @@ pub fn eval(corpus: Option<PathBuf>, set: Option<PathBuf>, bm25: bool, verbose: 
     }
     let _ = std::fs::remove_dir_all(tmp);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn fact_from_the_argument_or_stdin() {
+        let text = "Kit is $29.99, run `x`, say \"hi\" € ₄";
+        assert_eq!(super::fact_text("-".into(), &mut format!("\u{feff}{text}").as_bytes()).unwrap(), text);
+        assert_eq!(super::fact_text("plain - fact".into(), &mut "ignored".as_bytes()).unwrap(), "plain - fact");
+    }
 }

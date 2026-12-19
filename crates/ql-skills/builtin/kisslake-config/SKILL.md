@@ -65,7 +65,8 @@ efforts = ["low", "medium", "high"]
 subagent = "gemma4-26b-high-ctx:latest"
 ```
 
-Roles: `main`, `compact`, `subagent`, `digest`, `embed`, `image` (`kisslake gen image`;
+`compact`, `subagent` and `digest` use the main model unless set. Other roles: `main` (`model` in
+`config.toml` wins), `embed`, `image` (`kisslake gen image`;
 endpoint `image` is an image service, token in the variable named by `api_key_env`, default `KISSLAKE_IMAGE_TOKEN`).
 List what Ollama has with `curl <ollama url without /v1>/api/tags`.
 

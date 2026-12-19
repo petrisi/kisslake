@@ -112,7 +112,7 @@ impl Registry {
         self.models.iter().find(|m| m.id == id)
     }
 
-    /// Model for a role.
+    /// Model for a role. Unset `compact`, `subagent` and `digest` mean the session's main model.
     pub fn role(&self, role: &str) -> Option<&str> {
         self.roles.get(role).map(String::as_str)
     }
@@ -165,6 +165,9 @@ mod tests {
         let r = Registry::load(&[]).unwrap();
         let main = r.role("main").unwrap();
         assert_eq!(r.lookup(main).unwrap().endpoint, "llama");
+        for helper in ["compact", "subagent", "digest"] {
+            assert_eq!(r.role(helper), None, "{helper} follows the main model");
+        }
         for m in r.roles.values() {
             assert!(r.lookup(m).is_some(), "role model {m} is in the registry");
         }

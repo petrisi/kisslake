@@ -656,6 +656,7 @@ impl Agent {
         self.start_approval_endpoint();
         let Some(mc) = self.cfg.memory.clone() else { return };
         let (provider, ev, mem, current) = (self.provider.clone(), self.ev.clone(), self.memory.clone(), self.log.id.clone());
+        let model = self.cfg.model.clone();
         tokio::spawn(async move {
             if mc.sync {
                 let k = mc.paths.knowledge.clone();
@@ -672,7 +673,7 @@ impl Agent {
                 .unwrap_or_default();
                 let mut written = vec![];
                 for info in need.into_iter().take(mc.catch_up) {
-                    match digest::write(&*provider, &info, &mc.paths.knowledge).await {
+                    match digest::write(&*provider, &info, &mc.paths.knowledge, &model).await {
                         Ok(r) => written.push(r.path),
                         Err(e) => {
                             let _ = ev.send(Event::Notice(format!("digest of earlier session {} failed: {e}", info.id)));
@@ -718,11 +719,11 @@ impl Agent {
             self.embedder.clone(),
             self.digest_failed_at.clone(),
         );
-        let digest_usage = self.digest_usage.clone();
+        let (digest_usage, model) = (self.digest_usage.clone(), self.cfg.model.clone());
         running.store(true, std::sync::atomic::Ordering::Relaxed);
         tokio::spawn(async move {
             if let Some(info) = ql_memory::read_session(&path) {
-                match digest::write(&*provider, &info, &mc.paths.knowledge).await {
+                match digest::write(&*provider, &info, &mc.paths.knowledge, &model).await {
                     Ok(r) => {
                         done.store(info.turns, std::sync::atomic::Ordering::Relaxed);
                         let _ = ev.send(Event::Notice(format!("session digest saved: {}{}", r.title, digest::describe_usage(r.usage.as_ref()))));
@@ -791,10 +792,8 @@ impl Agent {
             }
         }
         self.record(Entry::Note { text: format!("digest from the full context failed ({error}); using the condensed log") });
-        match digest::transcript_request(&info) {
-            Ok(req) => self.try_digest(req, &info, &mc.paths.knowledge).await,
-            Err(e) => Some(Err(e)),
-        }
+        let req = digest::transcript_request(&info, &self.cfg.model);
+        self.try_digest(req, &info, &mc.paths.knowledge).await
     }
 
     /// The session's next request plus the digest instruction, so the server can reuse the

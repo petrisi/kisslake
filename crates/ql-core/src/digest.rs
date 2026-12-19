@@ -102,9 +102,9 @@ pub fn fits(req: &ChatRequest) -> bool {
 }
 
 /// Digest of a session that is not running: its context rebuilt from the log.
-fn log_request(info: &SessionInfo) -> Result<ChatRequest, String> {
+fn log_request(info: &SessionInfo, main: &str) -> Result<ChatRequest, String> {
     let reg = models::registry();
-    let model = reg.role("digest").ok_or("no `digest` role in the model registry")?.to_string();
+    let model = reg.role("digest").unwrap_or(main).to_string();
     let entries = crate::sessions::load_entries(&info.path).map_err(|e| format!("cannot read {}: {e}", info.path.display()))?;
     let m = models::lookup(&model);
     let mut messages = crate::log::project(&entries, INTRO);
@@ -120,11 +120,11 @@ fn log_request(info: &SessionInfo) -> Result<ChatRequest, String> {
 }
 
 /// Digest from the condensed log: the fallback when the context is too large or gave no usable reply.
-pub fn transcript_request(info: &SessionInfo) -> Result<ChatRequest, String> {
+pub fn transcript_request(info: &SessionInfo, main: &str) -> ChatRequest {
     let reg = models::registry();
-    let model = reg.role("digest").ok_or("no `digest` role in the model registry")?.to_string();
+    let model = reg.role("digest").unwrap_or(main).to_string();
     let transcript = ql_memory::render_transcript(info, 160_000);
-    Ok(ChatRequest {
+    ChatRequest {
         messages: vec![
             Message::system(format!("{INTRO}\n\n{FORMAT}")),
             Message::user(format!(
@@ -136,7 +136,7 @@ pub fn transcript_request(info: &SessionInfo) -> Result<ChatRequest, String> {
         extra: reg.thinking_extra(&model, None),
         replay_reasoning: false,
         model,
-    })
+    }
 }
 
 /// Reply text and token usage (also when the request failed part-way). Tool calls are ignored.
@@ -160,13 +160,13 @@ pub fn describe_usage(u: Option<&Usage>) -> String {
     u.map(|u| format!(" · {} tokens in ({}% cached), {} out", k(u.prompt_tokens), u.cached_tokens * 100 / u.prompt_tokens.max(1), k(u.completion_tokens))).unwrap_or_default()
 }
 
-/// Digest a session from its log with the `digest` role model: its full context, or once the
+/// Digest a session from its log with the `digest` role model (default: `main`): its full context, or once the
 /// condensed log if that does not fit or gives no usable reply.
-pub async fn write(provider: &dyn Provider, info: &SessionInfo, knowledge: &Path) -> Result<DigestResult, String> {
+pub async fn write(provider: &dyn Provider, info: &SessionInfo, knowledge: &Path, main: &str) -> Result<DigestResult, String> {
     let mut total: Option<Usage> = None;
     let mut error = String::new();
-    let full = log_request(info)?;
-    let reqs = fits(&full).then_some((full, false)).into_iter().chain([(transcript_request(info)?, true)]);
+    let full = log_request(info, main)?;
+    let reqs = fits(&full).then_some((full, false)).into_iter().chain([(transcript_request(info, main), true)]);
     for (req, condensed) in reqs {
         let model = req.model.clone();
         let (text, usage) = run(provider, req).await;
