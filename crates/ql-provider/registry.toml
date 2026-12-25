@@ -5,18 +5,18 @@
 # API cannot set it per request.
 
 [meta]
-verified_at = "2026-12-18"
+verified_at = "2026-12-25"
 
 [[model]]
-id = "inkling-2-mini"
+id = "qwen4-35b-a3b"
 endpoint = "llama"
 vision = true
 context = 262144
 thinking = "always"
-efforts = ["low", "medium", "high"]
-default_effort = "low"
+efforts = ["low", "high", "xhigh"]
+default_effort = "high"   # low often skips thinking; xhigh can think for minutes
 replay_reasoning = true
-notes = "Default model for everything: Inkling 2 Mini (26B MoE, ~3.4B active) on llama-server, UD-Q4_K_XL with --mmproj. Reasoning is always on; never ask it for a zero reasoning budget, which breaks tool calls. llama-server serves whatever model it loaded, whatever the id."
+notes = "Default model for everything: Qwen4-35B-A3B (MoE, ~3B active) on llama-server, UD-Q4_K_XL with --mmproj. The template accepts reasoning_effort low|high|xhigh (none turns thinking off); sending both enable_thinking=false and reasoning_effort is an HTTP 500. llama-server serves whatever model it loaded, whatever the id."
 
 [[model]]
 id = "qwen/qwen3.8-27b"
@@ -46,6 +46,6 @@ notes = "Image generation and editing (kisslake gen image [--image]): FLUX.2-kle
 
 # `compact`, `subagent` and `digest` use the main model unless set here.
 [roles]
-main = "inkling-2-mini"
+main = "qwen4-35b-a3b"
 embed = "bge-m3:latest"
 image = "flux2-klein-4b"

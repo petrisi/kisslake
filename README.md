@@ -63,7 +63,7 @@ The built-in registry (`crates/ql-provider/registry.toml`) maps roles to models:
 
 | Role | Model | Server |
 |---|---|---|
-| main, subagents, compaction, digests, vision | `inkling-2-mini` (Inkling 2 Mini, 26B MoE) | llama-server (`llama`) |
+| main, subagents, compaction, digests, vision | `qwen4-35b-a3b` (Qwen4-35B-A3B, MoE) | llama-server (`llama`) |
 | embeddings (optional) | `bge-m3:latest` | Ollama (`ollama`) |
 | images (optional) | `flux2-klein-4b` | image service (`image`) |
 

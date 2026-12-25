@@ -22,8 +22,8 @@ metadata:
 ## config.toml keys
 
 ```toml
-model = "inkling-2-mini"          # default model (else registry role "main")
-effort = "medium"            # reasoning effort, sent only if the model supports it
+model = "qwen4-35b-a3b"      # default model (else registry role "main")
+effort = "high"              # reasoning effort, sent only if the model supports it
 shell = "bash"               # bash | pwsh
 sessions_dir = "/path"       # session logs
 compact_at = 160000          # auto-compaction threshold (tokens)
@@ -50,7 +50,7 @@ Entries in `models.toml` merge field by field with the built-in entry of the sam
 
 ```toml
 [[model]]
-id = "inkling-2-mini"
+id = "qwen4-35b-a3b"
 context = 131072           # changes one field of the built-in entry
 
 [[model]]

@@ -4,7 +4,7 @@ use serde::Deserialize;
 use std::path::PathBuf;
 
 pub const SAMPLE: &str = r#"# kisslake configuration
-# model = "inkling-2-mini"       # default: registry role "main"
+# model = "qwen4-35b-a3b"        # default: registry role "main"
 # effort = "medium"              # reasoning effort (default: the model's default_effort; `kisslake models` lists each model's efforts)
 # Model servers (OpenAI-compatible). Each registry model names one by `endpoint`.
 # slots = requests in flight at once (llama-server --parallel).
