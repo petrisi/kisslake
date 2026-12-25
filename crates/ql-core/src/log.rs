@@ -97,6 +97,17 @@ pub enum Entry {
         kind: Option<String>,
     },
     Note { text: String },
+    /// Streamed output that was thrown away: a reply dropped before a retry, or tool calls cut
+    /// off by an interruption or error. Kept only to diagnose loops; never sent to the model.
+    Discarded {
+        reason: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        reasoning: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        text: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        tool_calls: Vec<ToolCall>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

@@ -1174,20 +1174,28 @@ impl Agent {
         }
         drop(rx); // aborts the HTTP request if still running
 
-        let tool_calls: Vec<ToolCall> = if interrupted || failed.is_some() {
-            vec![]
-        } else {
-            calls
-                .into_iter()
-                .map(|(i, (id, name, args))| ToolCall { id: id.unwrap_or_else(|| format!("call_{i}_{}", new_id())), name, arguments: args })
-                .collect()
-        };
+        let mut tool_calls: Vec<ToolCall> = calls
+            .into_iter()
+            .map(|(i, (id, name, args))| ToolCall { id: id.unwrap_or_else(|| format!("call_{i}_{}", new_id())), name, arguments: args })
+            .collect();
         let partial = interrupted || failed.is_some();
         // Transient failure (dropped connection, 5xx, rate limit): discard the partial output so the
         // step can be requested again cleanly.
         if let Some(e) = failed.as_ref().filter(|e| e.is_retryable() && !interrupted) {
+            if !(text.is_empty() && reasoning.is_empty() && tool_calls.is_empty()) {
+                self.record(Entry::Discarded { reason: format!("retried after: {e}"), reasoning, text, tool_calls });
+            }
             self.emit(Event::AssistantDone { interrupted: true });
             return Step::Retry(e.to_string());
+        }
+        // Unfinished tool calls are never run; keep them for diagnosis only.
+        if partial && !tool_calls.is_empty() {
+            let reason = match &failed {
+                Some(e) => format!("tool calls dropped: {e}"),
+                None => "tool calls dropped: interrupted".into(),
+            };
+            let tool_calls = std::mem::take(&mut tool_calls);
+            self.record(Entry::Discarded { reason, reasoning: String::new(), text: String::new(), tool_calls });
         }
         if !(text.is_empty() && reasoning.is_empty() && tool_calls.is_empty()) {
             self.record(Entry::Assistant {
@@ -2751,6 +2759,9 @@ mod tests {
             tokio::spawn(async move {
                 if n == 0 {
                     let _ = tx.send(Ok(StreamEvent::TextDelta("partial answ".into()))).await;
+                    let _ = tx
+                        .send(Ok(StreamEvent::ToolCallDelta { index: 0, id: Some("c1".into()), name: Some("write".into()), arguments: "{\"content\":\"loop loop".into() }))
+                        .await;
                     let _ = tx.send(Err(ql_provider::ProviderError::Network("connection reset by peer".into()))).await;
                 } else {
                     let _ = tx.send(Ok(StreamEvent::TextDelta("complete answer".into()))).await;
@@ -2763,12 +2774,24 @@ mod tests {
 
     #[tokio::test]
     async fn dropped_stream_is_retried_and_partial_discarded() {
-        let mut h = spawn(Arc::new(Flaky(Default::default())), cfg());
+        let dir = std::env::temp_dir().join(format!("ql-flaky-{}", new_id()));
+        let mut c = cfg();
+        c.sessions_dir = Some(dir.clone());
+        let mut h = spawn(Arc::new(Flaky(Default::default())), c);
         h.commands.send(Command::Submit("hello".into())).unwrap();
         let evs = collect_until_idle(&mut h, 1).await;
         assert!(evs.iter().any(|e| matches!(e, Event::Notice(n) if n.contains("retrying (1/2)"))));
         assert!(evs.iter().any(|e| matches!(e, Event::TextDelta(t) if t == "complete answer")));
         assert!(!evs.iter().any(|e| matches!(e, Event::Error(_))));
+        // The dropped output is kept in the log for diagnosis, but never reaches the model.
+        let path = std::fs::read_dir(&dir).unwrap().next().unwrap().unwrap().path();
+        let entries: Vec<Entry> = std::fs::read_to_string(&path).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+        assert!(entries.iter().any(|e| matches!(e, Entry::Discarded { reason, text, tool_calls, .. }
+            if reason.contains("connection reset") && text == "partial answ" && tool_calls[0].arguments.contains("loop loop"))));
+        let msgs = log::project(&entries, "sys");
+        assert!(!msgs.iter().any(|m| m.content.contains("partial answ") || format!("{:?}", m.tool_calls).contains("loop loop")));
+        h.commands.send(Command::Shutdown).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Answers normally; digest requests get the scripted replies in order. Keeps every request.
