@@ -9,7 +9,7 @@ sessions.
 kisslake is the small sibling of [qwenlake](https://github.com/petrisi/qwenlake): six built-in
 tools, short prompts, and everything else as skills and CLI commands.
 
-![kisslake fixing a failing test: reasoning, the fix, and the test run in the side pane](docs/images/fix.png)
+![kisslake tracing three failing tests to float rounding of money, fixing it with Decimal, rerunning the tests and committing; the diff in the side pane](docs/images/fix.webp)
 
 - **Six tools, that's all**: `shell`, `read`, `edit`, `write`, `skill`, `agent`. A session
   starts at under 2,000 tokens of context. Streaming reasoning and diffs in a side pane.
@@ -171,7 +171,7 @@ kisslake gen image "<prompt>" [--image ref.png] [--size 1024x1024]
 
 ## Skills
 
-![The image-generation skill suggested and loaded, an icon generated on the local image service, and the agent looking at it](docs/images/skill.png)
+![With the Godot skill, the agent playtests the small game it built and checks the screenshot before reporting](docs/images/game.webp)
 
 Skills use the [Agent Skills](https://agentskills.io/specification) format: a folder with a
 `SKILL.md` (frontmatter `name`, `description`, optional `metadata`) plus optional `references/`,
@@ -199,12 +199,12 @@ accidents; it is not a sandbox, so git and snapshots remain the real safety net.
 
 ## Background jobs
 
-![A background job finishing and the agent reporting its result](docs/images/jobs.png)
-
 Long commands (builds, test suites, servers) run as background jobs. The agent keeps working, and
 the result arrives as a message when the job ends, with no polling. F3 shows live output.
 
 ## Subagents
+
+![Three subagents reviewing three files of a Godot game in parallel; the main session stays at 3,000 tokens](docs/images/subagents.webp)
 
 The `agent` tool hands a self-contained task to a child agent with a fresh context. Only its final
 report comes back, so exploration and long logs stay out of the parent's context. Several run in
@@ -234,6 +234,8 @@ it by hand. The full history stays in the session log.
 server, and a changed tool definition is shown for approval again.
 
 ## Vision and images
+
+![Game art generated on the local image service and checked by the agent: a fish sprite and an underwater lake background](docs/images/imagegen.webp)
 
 With a vision model (`vision = true` in the registry; on llama-server, `--mmproj`), the agent can
 `read` images, and you can attach them with `@path`, drag and drop or Alt+V. `kisslake gen image` generates and edits images on a
