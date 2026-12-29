@@ -19,7 +19,8 @@ pub fn unified_diff(path: &str, old: &str, new: &str) -> (String, DiffStats) {
             ChangeTag::Equal => {}
         }
     }
-    let text = diff.unified_diff().context_radius(3).header(&format!("a/{path}"), &format!("b/{path}")).to_string();
+    let shown = path.trim_start_matches('/'); // `a/home/x`, not `a//home/x`
+    let text = diff.unified_diff().context_radius(3).header(&format!("a/{shown}"), &format!("b/{shown}")).to_string();
     (text, stats)
 }
 
@@ -268,6 +269,12 @@ pub fn read_lines(path: &Path, shown: &str, offset: usize, limit: usize) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn diff_header_of_an_absolute_path_has_one_slash() {
+        let (d, _) = unified_diff("/home/demo/x.py", "a\n", "b\n");
+        assert!(d.starts_with("--- a/home/demo/x.py\n+++ b/home/demo/x.py\n"), "{d}");
+    }
 
     fn tmp(name: &str) -> String {
         let d = std::env::temp_dir().join(format!("ql-test-{}", crate::log::new_id()));
