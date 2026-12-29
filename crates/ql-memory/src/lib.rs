@@ -53,7 +53,7 @@ pub struct SessionInfo {
     /// "subagent" for sessions run by the agent tool.
     pub role: Option<String>,
     pub first_user: String,
-    /// user (typed/queued/voice) + assistant entries
+    /// user (typed/queued) + assistant entries
     pub turns: usize,
     pub entries: Vec<Value>,
 }
@@ -64,7 +64,7 @@ pub fn read_session(path: &Path) -> Option<SessionInfo> {
     let start = entries.first().filter(|e| e["type"] == "session_start")?;
     let md = &start["metadata"];
     let is_turn = |e: &&Value| (e["type"] == "user" && !matches!(e["source"].as_str(), Some("shell") | Some("hint"))) || e["type"] == "assistant";
-    let first_user = entries.iter().find(|e| e["type"] == "user" && matches!(e["source"].as_str(), Some("typed") | Some("queued") | Some("voice"))).and_then(|e| e["text"].as_str()).unwrap_or("").to_string();
+    let first_user = entries.iter().find(|e| e["type"] == "user" && matches!(e["source"].as_str(), Some("typed") | Some("queued"))).and_then(|e| e["text"].as_str()).unwrap_or("").to_string();
     Some(SessionInfo {
         id: start["id"].as_str()?.to_string(),
         path: path.to_path_buf(),

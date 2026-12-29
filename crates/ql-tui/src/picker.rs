@@ -71,7 +71,7 @@ impl Picker {
                 let users: Vec<String> = info
                     .entries
                     .iter()
-                    .filter(|e| e["type"] == "user" && matches!(e["source"].as_str(), Some("typed") | Some("queued") | Some("voice")))
+                    .filter(|e| e["type"] == "user" && matches!(e["source"].as_str(), Some("typed") | Some("queued")))
                     .filter_map(|e| e["text"].as_str().map(|t| format!("❯ {}", t.chars().take(400).collect::<String>())))
                     .take(8)
                     .collect();

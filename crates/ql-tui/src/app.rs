@@ -138,7 +138,7 @@ pub struct App {
     /// Shutdown requested; waiting for the core (exit digest).
     pub exiting: bool,
     pub exited: bool,
-    /// Voice action requested by a key or command (handled by the UI loop).
+    /// Background jobs by id.
     jobs: std::collections::BTreeMap<u32, ql_core::jobs::JobInfo>,
     /// Images to send with the next message.
     attachments: Vec<String>,

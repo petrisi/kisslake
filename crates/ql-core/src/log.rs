@@ -12,7 +12,6 @@ use std::path::PathBuf;
 pub enum UserSource {
     Typed,
     Queued,
-    Voice,
     Job,
     /// A shell command the user ran with `!cmd`; text holds command and output.
     Shell,
