@@ -14,6 +14,7 @@ image = { version = "0.25.10", default-features = false, features = ["png", "jpe
 ql-embed = { version = "0.1.0", path = "../ql-embed" }
 ql-mcp = { version = "0.1.0", path = "../ql-mcp" }
 ql-memory = { version = "0.1.0", path = "../ql-memory" }
+resvg = { version = "0.51", default-features = false, features = ["text", "system-fonts", "memmap-fonts", "raster-images"] }
 ql-provider = { version = "0.1.0", path = "../ql-provider" }
 ql-search = { version = "0.1.0", path = "../ql-search" }
 ql-skills = { version = "0.1.0", path = "../ql-skills" }

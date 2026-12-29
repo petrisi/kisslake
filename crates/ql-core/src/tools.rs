@@ -10,6 +10,8 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 pub const MAX_OUTPUT_CHARS: usize = 30_000;
+/// `read` includes the source of an SVG up to this many bytes next to the picture.
+const SVG_SOURCE_MAX: usize = 8_000;
 
 /// Extra environment for the commands one agent runs (session id, project, model, artifacts dir),
 /// so `kisslake` CLI calls made by the agent know which session they belong to. Owned by each agent
@@ -32,10 +34,36 @@ impl ToolCtx {
         Self { shell, env: ChildEnv::default(), cwd: std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")) }
     }
 
-    /// `path` as given if absolute, else under `cwd`.
+    /// `path` as given if absolute, else under `cwd`; with the platform's own separators, so a
+    /// result on Windows reads `C:\demo\tests\x.py`, not `C:\demo\tests/x.py`.
     pub fn resolve(&self, path: &str) -> String {
         let p = std::path::Path::new(path);
-        if p.is_absolute() { path.to_string() } else { self.cwd.join(p).display().to_string() }
+        let full = if p.is_absolute() { path.to_string() } else { self.cwd.join(p).display().to_string() };
+        native_separators(full, cfg!(windows))
+    }
+}
+
+/// On Windows, `/` and `\` both separate path parts; show them all as `\`.
+fn native_separators(path: String, windows: bool) -> String {
+    if windows { path.replace('/', "\\") } else { path }
+}
+
+#[cfg(test)]
+mod resolve_tests {
+    use super::*;
+
+    #[test]
+    fn windows_paths_get_one_kind_of_separator() {
+        assert_eq!(native_separators(r"C:\demo\invoice\tests/test_x.py".into(), true), r"C:\demo\invoice\tests\test_x.py");
+        assert_eq!(native_separators("C:/demo/x.py".into(), true), r"C:\demo\x.py");
+        assert_eq!(native_separators("/home/demo/tests/x.py".into(), false), "/home/demo/tests/x.py");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn resolve_joins_relative_paths_with_backslashes() {
+        let ctx = ToolCtx { cwd: PathBuf::from(r"C:\demo\invoice"), ..ToolCtx::new(ShellKind::Pwsh) };
+        assert_eq!(ctx.resolve("tests/test_x.py"), r"C:\demo\invoice\tests\test_x.py");
     }
 }
 
@@ -81,7 +109,7 @@ pub fn definitions(shell: ShellKind) -> Vec<ToolDef> {
         ToolDef {
             name: "read".into(),
             description: "Read a text file (numbered lines; use offset/limit for large files) or view an image file \
-                          (png, jpg, webp, gif, bmp: the image is shown to you)."
+                          (png, jpg, webp, gif, bmp, svg: the image is shown to you)."
                 .into(),
             parameters: json!({
                 "type": "object",
@@ -177,9 +205,35 @@ pub async fn execute(
                 Some(n) => usize::try_from(n).unwrap_or(usize::MAX),
                 None => 2000,
             };
+            // An SVG is shown as a picture. Its source follows when it is short or asked for with
+            // offset or limit (models often pass a limit, so that alone must not cost the picture).
+            // Further pages of a long source come without it.
+            let (mut svg_note, mut svg_images) = (String::new(), vec![]);
+            if crate::vision::is_svg(&full) && args["offset"].as_u64().unwrap_or(1) <= 1 {
+                let file = full.clone();
+                let drawn = tokio::task::spawn_blocking(move || {
+                    let img = crate::vision::open(&file)?;
+                    let source = std::fs::read_to_string(&file).unwrap_or_default();
+                    Ok::<_, String>((img.width(), img.height(), source.lines().count(), source.len()))
+                })
+                .await;
+                match drawn {
+                    Ok(Ok((w, h, lines, bytes))) => {
+                        svg_note = format!("SVG drawing {path}, rendered at {w}×{h}. It is attached for you to view, as it is now.");
+                        svg_images.push(full.clone());
+                        if args["offset"].is_null() && args["limit"].is_null() && bytes > SVG_SOURCE_MAX {
+                            svg_note.push_str(&format!(" The source ({lines} lines, {bytes} bytes) is not shown: use offset/limit to read it."));
+                            return ToolOutcome { output: svg_note, is_error: false, diff: None, images: svg_images };
+                        }
+                        svg_note.push_str(" Source:\n");
+                    }
+                    Ok(Err(e)) if std::path::Path::new(&full).exists() => svg_note = format!("[can't be shown as a picture: {e}]\n"),
+                    _ => {}
+                }
+            }
             let shown = path.to_string();
             match tokio::task::spawn_blocking(move || crate::fileops::read_lines(std::path::Path::new(&full), &shown, offset, limit)).await {
-                Ok(Ok(out)) => ToolOutcome { output: truncate_middle(&out, MAX_OUTPUT_CHARS), is_error: false, diff: None, images: vec![] },
+                Ok(Ok(out)) => ToolOutcome { output: svg_note + &truncate_middle(&out, MAX_OUTPUT_CHARS), is_error: false, diff: None, images: svg_images },
                 Ok(Err(e)) => err(e),
                 Err(e) => err(format!("{path}: {e}")),
             }
@@ -799,6 +853,33 @@ mod stop_tests {
 #[cfg(test)]
 mod output_decoding_tests {
     use super::*;
+
+    #[tokio::test]
+    async fn read_shows_an_svg_and_its_source() {
+        let dir = std::env::temp_dir().join(format!("ql-readsvg-{}", crate::log::new_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let ctx = ToolCtx { cwd: dir.clone(), ..ToolCtx::new(ShellKind::platform_default()) };
+        let read = |args: Value| {
+            let ctx = ctx.clone();
+            async move { execute("read", &args.to_string(), &ctx, CancellationToken::new(), mpsc::unbounded_channel().0).await }
+        };
+        let svg = |n: usize| format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 9 9\">\n{}</svg>\n", "<rect width=\"5\" height=\"5\"/>\n".repeat(n));
+        std::fs::write(dir.join("small.svg"), svg(1)).unwrap();
+        std::fs::write(dir.join("big.SVG"), svg(1000)).unwrap();
+        std::fs::write(dir.join("broken.svg"), "<svg").unwrap();
+        let o = read(json!({ "path": "small.svg" })).await;
+        assert!(o.images.len() == 1 && o.output.contains("<rect"), "{}", o.output);
+        let o = read(json!({ "path": "big.SVG" })).await;
+        assert!(o.images.len() == 1 && !o.output.contains("<rect") && o.output.contains("1002 lines"), "{}", o.output);
+        let o = read(json!({ "path": "big.SVG", "offset": 1, "limit": 3 })).await;
+        assert!(o.images.len() == 1 && o.output.matches("<rect").count() == 2, "{}", o.output);
+        let o = read(json!({ "path": "big.SVG", "offset": 500 })).await;
+        assert!(o.images.is_empty() && o.output.contains("<rect"), "{}", o.output);
+        let o = read(json!({ "path": "broken.svg" })).await;
+        assert!(!o.is_error && o.images.is_empty() && o.output.contains("can't be shown") && o.output.contains("<svg"), "{}", o.output);
+        assert!(read(json!({ "path": "none.svg" })).await.is_error);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[tokio::test]
     async fn shell_and_file_tools_use_the_context_folder() {

@@ -155,3 +155,12 @@ expect = ["image-generation"]
 [[case]]
 text = "record a short screen video of the bug for the issue"
 expect = ["screen-capture"]
+# "build" in a path or a build task is not a request for build123d (false hint seen 2026-12-18)
+[[case]]
+text = "We don't need the old output in C:\\kl-build\\old-output any more. Delete that folder."
+[[case]]
+text = "the release build fails, find out why"
+[[case]]
+text = "build the project and run the tests"
+[[case]]
+text = "list the tools available to you"

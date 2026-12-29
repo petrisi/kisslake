@@ -52,10 +52,10 @@ const IMG_ROWS: usize = 14;
 fn extract_images(name: &str, arguments: &str, output: &str) -> Vec<String> {
     let is_img = |p: &str| {
         let l = p.to_ascii_lowercase();
-        [".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"].iter().any(|e| l.ends_with(e)) && std::path::Path::new(p).is_file()
+        [".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".svg"].iter().any(|e| l.ends_with(e)) && std::path::Path::new(p).is_file()
     };
     let mut v: Vec<String> = output.lines().filter_map(|l| l.trim().strip_prefix("[artifact] ")).map(|p| p.trim().to_string()).filter(|p| is_img(p)).collect();
-    if name == "read" && output.starts_with("Image ") {
+    if name == "read" && (output.starts_with("Image ") || output.starts_with("SVG drawing ")) {
         if let Some(p) = serde_json::from_str::<serde_json::Value>(arguments).ok().and_then(|a| a["path"].as_str().map(String::from)) {
             if is_img(&p) {
                 v.push(p);
@@ -74,6 +74,12 @@ fn image_key(path: &str, call_id: &str) -> String {
 
 fn image_path(key: &str) -> &str {
     key.split('\u{1f}').next().unwrap_or(key)
+}
+
+/// The side pane draws its own copy: one image state drawn in two places at two sizes leaves one
+/// of them cut off.
+fn side_key(key: &str) -> String {
+    format!("{key}\u{1f}side")
 }
 
 #[derive(PartialEq)]
@@ -1316,8 +1322,9 @@ impl App {
             .map(|p| {
                 let key = image_key(&p, call_id);
                 if let Some(picker) = &self.picker {
-                    let proto = image::open(&p).ok().map(|img| picker.new_resize_protocol(img));
-                    self.img_cache.insert(key.clone(), proto);
+                    let img = ql_core::vision::open(&p).ok();
+                    self.img_cache.insert(side_key(&key), img.clone().map(|i| picker.new_resize_protocol(i)));
+                    self.img_cache.insert(key.clone(), img.map(|i| picker.new_resize_protocol(i)));
                 }
                 key
             })
@@ -1326,7 +1333,7 @@ impl App {
 
     fn draw_image(&mut self, f: &mut Frame, r: Rect, path: &str) {
         let Some(picker) = &self.picker else { return };
-        let entry = self.img_cache.entry(path.to_string()).or_insert_with(|| image::open(image_path(path)).ok().map(|img| picker.new_resize_protocol(img)));
+        let entry = self.img_cache.entry(path.to_string()).or_insert_with(|| ql_core::vision::open(image_path(path)).ok().map(|img| picker.new_resize_protocol(img)));
         match entry {
             Some(proto) => f.render_stateful_widget(ratatui_image::StatefulImage::default(), r, proto),
             None => f.render_widget(Paragraph::new(Span::styled("(cannot display image)", Style::default().fg(ERR))), r),
@@ -1412,7 +1419,7 @@ impl App {
         if let Some(img) = preview {
             let ih = (inner.height / 2).clamp(6, 24);
             let r = Rect { height: ih, ..inner };
-            self.draw_image(f, r, &img);
+            self.draw_image(f, r, &side_key(&img));
             inner = Rect { y: inner.y + ih + 1, height: inner.height.saturating_sub(ih + 1), ..inner };
         }
         let tool = self.side_tool.as_ref().and_then(|id| self.tools.get(id).map(|t| (id, t)));
@@ -1898,6 +1905,49 @@ mod tests {
         let buf = term.backend().buffer();
         let red = (0..buf.area.height).flat_map(|y| (0..buf.area.width).map(move |x| (x, y))).any(|(x, y)| matches!(buf[(x, y)].fg, Color::Rgb(r, g, _) if r > 180 && g < 80));
         assert!(red, "expected red image cells");
+        let _ = std::fs::remove_file(img);
+    }
+
+    #[test]
+    fn an_svg_read_is_drawn_inline() {
+        let svg = std::env::temp_dir().join(format!("ql-ui-svg-{}.svg", std::process::id()));
+        std::fs::write(&svg, r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#dc1e1e"/></svg>"##).unwrap();
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        let mut app = App::new(tx, "m".into(), "mock".into());
+        app.picker = Some(ratatui_image::picker::Picker::halfblocks());
+        let args = serde_json::json!({ "path": svg.display().to_string() }).to_string();
+        app.on_core(Event::ToolStarted { call_id: "s1".into(), name: "read".into(), arguments: args });
+        app.on_core(Event::ToolFinished { call_id: "s1".into(), is_error: false, output: "SVG drawing x.svg, rendered at 512×512. It is attached for you to view, as it is now. Source:\n<svg …>".into(), diff: None });
+        let mut term = Terminal::new(TestBackend::new(110, 40)).unwrap();
+        term.draw(|f| app.draw(f)).unwrap();
+        let buf = term.backend().buffer();
+        let red = (0..buf.area.height).flat_map(|y| (0..buf.area.width).map(move |x| (x, y))).any(|(x, y)| matches!(buf[(x, y)].fg, Color::Rgb(r, g, _) if r > 180 && g < 80));
+        assert!(red, "the rendered SVG should show:\n{}", screen(&term));
+        let _ = std::fs::remove_file(svg);
+    }
+
+    #[test]
+    fn an_image_in_the_conversation_and_the_side_pane_is_drawn_whole_in_both() {
+        let img = std::env::temp_dir().join(format!("ql-ui-both-{}.png", std::process::id()));
+        image::RgbImage::from_pixel(64, 64, image::Rgb([220, 30, 30])).save(&img).unwrap();
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        let mut app = App::new(tx, "m".into(), "mock".into());
+        app.picker = Some(ratatui_image::picker::Picker::halfblocks());
+        let args = serde_json::json!({ "path": img.display().to_string() }).to_string();
+        app.on_core(Event::ToolStarted { call_id: "r1".into(), name: "read".into(), arguments: args });
+        app.on_core(Event::ToolFinished { call_id: "r1".into(), is_error: false, output: "Image (64×64). It is attached.".into(), diff: None });
+        app.side_visible = true;
+        app.side_tool = Some("r1".into());
+        let mut term = Terminal::new(TestBackend::new(140, 50)).unwrap();
+        term.draw(|f| app.draw(f)).unwrap();
+        let (conv, side) = (app.rects.conv, app.rects.side.expect("side pane shown"));
+        let buf = term.backend().buffer();
+        let red_rows = |r: Rect| {
+            (r.y..r.bottom()).filter(|&y| (r.x..r.right()).any(|x| matches!(buf[(x, y)].fg, Color::Rgb(rr, g, _) if rr > 180 && g < 80))).count()
+        };
+        let (c, s) = (red_rows(conv), red_rows(side));
+        assert!(c >= 4 && s >= 4, "both copies drawn: conversation {c} rows, side pane {s} rows");
+        assert_eq!(app.img_cache.len(), 2, "conversation and side pane keep separate image state");
         let _ = std::fs::remove_file(img);
     }
 
