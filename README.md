@@ -1,8 +1,8 @@
 # [kisslake](https://www.simol.in/kisslake/)
 
-A terminal agent for coding and system maintenance that runs **only on your own models**: any
-OpenAI-compatible model server on your machine or network (llama-server, Ollama and others),
-nothing in the cloud. One binary for Linux and Windows. It reads and edits your files, runs commands
+A terminal agent for coding and system maintenance, **optimized for open-weight models on your own
+hardware**: llama-server, Ollama or any other OpenAI-compatible server on your machine or network,
+so your code and prompts stay with you. One binary for Linux and Windows. It reads and edits your files, runs commands
 behind a safeguard, loads skills when a task needs them, and remembers what it learned across
 sessions.
 
@@ -13,8 +13,8 @@ tools, short prompts, and everything else as skills and CLI commands.
 
 - **Six tools, that's all**: `shell`, `read`, `edit`, `write`, `skill`, `agent`. A session
   starts at under 2,000 tokens of context. Streaming reasoning and diffs in a side pane.
-- **Local models only**: llama-server, Ollama or another OpenAI-compatible server. Each model's
-  quirks live in a small registry, not in code.
+- **Built for local models**: a small context keeps prefill short and decoding fast on your own
+  GPU. Each model's quirks live in a small registry, not in code.
 - **Skills on demand**: a local semantic search finds the right skill, and the agent loads it only
   for the task.
 - **A safeguard** checks every command before it runs: catastrophic deletes are blocked, risky ones
