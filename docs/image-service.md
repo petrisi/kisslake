@@ -48,3 +48,23 @@ curl -s http://gpu-host:11445/generate -H 'Content-Type: application/json' \
 
 The image is saved to the session's artifacts folder, and the command prints its path, size, model
 and seed.
+
+## Example setup
+
+The author's image service, behind the [recommended setup](../README.md#requirements):
+
+- **Hardware:** an NVIDIA RTX 3090 (24 GB) that also runs Ollama, in a PC whose other GPU runs
+  llama-server. The PC has 62 GB of RAM, shared by both.
+- **Software:** a small FastAPI app on [diffusers](https://github.com/huggingface/diffusers), run
+  as a systemd service on port 11445. It reads its bearer token from an environment file that only
+  the service can read; clients set the same token in the variable named by `api_key_env`.
+- **Model:** FLUX.2-klein-4B (Apache-2.0), 4 steps. With the model in VRAM a 1024×1024 image takes
+  about 2.5 s, an edit about 5 s; the first image after a pause about 10 s. Next to a large Ollama
+  model it falls back to CPU offload and takes 12–16 s. It ignores `negative_prompt`.
+- **Sharing the GPU with Ollama:**
+  - One generation runs at a time.
+  - After 60 s idle the model is unloaded, so Ollama gets the VRAM back.
+  - It never evicts Ollama's models. If there isn't enough free VRAM for any placement, it answers
+    503 with the free memory, and kisslake tells the agent to try again later.
+- **Extra endpoints** (not used by kisslake): `GET /health` (loaded model, idle time, free VRAM) and
+  `POST /unload` (free the GPU now).

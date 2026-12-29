@@ -1,19 +1,20 @@
-# kisslake
+# [kisslake](https://www.simol.in/kisslake/)
 
-A terminal agent for coding and system maintenance that runs **only on your own models**:
-a main model on llama-server, support models on Ollama, nothing in the cloud. One binary for Linux
-and Windows. It reads and edits your files, runs commands behind a safeguard, loads skills when a
-task needs them, and remembers what it learned across sessions.
+A terminal agent for coding and system maintenance that runs **only on your own models**: any
+OpenAI-compatible model server on your machine or network (llama-server, Ollama and others),
+nothing in the cloud. One binary for Linux and Windows. It reads and edits your files, runs commands
+behind a safeguard, loads skills when a task needs them, and remembers what it learned across
+sessions.
 
 kisslake is the small sibling of [qwenlake](https://github.com/petrisi/qwenlake): six built-in
 tools, short prompts, and everything else as skills and CLI commands.
 
 ![kisslake fixing a failing test: reasoning, the fix, and the test run in the side pane](docs/images/fix.png)
 
-- **Six tools, that's all**: `shell`, `read`, `edit`, `write`, `skill`, `agent`. Streaming
-  reasoning, diffs in a side pane, and a message queue you can type into while the agent works.
-- **Local models only**: any OpenAI-compatible llama-server and Ollama. Each model's quirks live
-  in a small registry, not in code.
+- **Six tools, that's all**: `shell`, `read`, `edit`, `write`, `skill`, `agent`. A session
+  starts at under 2,000 tokens of context. Streaming reasoning and diffs in a side pane.
+- **Local models only**: llama-server, Ollama or another OpenAI-compatible server. Each model's
+  quirks live in a small registry, not in code.
 - **Skills on demand**: a local semantic search finds the right skill, and the agent loads it only
   for the task.
 - **A safeguard** checks every command before it runs: catastrophic deletes are blocked, risky ones
@@ -32,7 +33,7 @@ tools, short prompts, and everything else as skills and CLI commands.
    zip), check its `.sha256`, unpack, and put `kisslake` on your PATH. Or build it:
    `cargo install --git https://github.com/petrisi/kisslake --locked`.
 2. Run `kisslake config` once. It writes a commented `config.toml` and prints its path. Point the
-   endpoints at your servers:
+   endpoints at your servers (one server is enough: see [Requirements](#requirements)):
 
    ```toml
    [endpoints.llama]
@@ -48,9 +49,48 @@ tools, short prompts, and everything else as skills and CLI commands.
 Optional: `kisslake skill sync` fetches the [skill pack](https://github.com/petrisi/kisslake-skills).
 Try it with no servers at all: `kisslake --mock` runs a scripted model.
 
+## Requirements
+
+**Minimum:** one OpenAI-compatible server with a model that streams and calls tools, with at
+least 32K tokens of context. A single Ollama server is enough, with no embedding model and no
+image service. kisslake has been run this way with a 9B Qwen model on Ollama. Point the `llama`
+endpoint at it and name the model:
+
+```toml
+model = "qwen3.5-9b-high-ctx:latest"   # an Ollama tag with its context size (num_ctx) baked in
+
+[endpoints.llama]
+url = "http://gpu-host:11434/v1"
+slots = 1
+```
+
+and give the model its context size in `models.toml` (see [Models](#models)):
+
+```toml
+[[model]]
+id = "qwen3.5-9b-high-ctx:latest"
+context = 262144
+```
+
+Without an embedding model, skill and history search use keywords only; without an image service,
+`kisslake gen image` is unavailable. Everything else works. Larger models follow long tasks better.
+
+**Recommended setup** (the author's, and what the built-in registry is set up for): one PC with
+two GPUs and 62 GB of RAM.
+
+| GPU | Server | Model | Used for |
+|---|---|---|---|
+| Intel Arc Pro B70, 32 GB | llama-server (llama.cpp, SYCL), 4 slots | Qwen4-35B-A3B (MoE, ~3B active), UD-Q4_K_XL, 262K context | the agent, subagents, vision, compaction, digests |
+| NVIDIA RTX 3090, 24 GB | Ollama | `bge-m3` | embeddings for skill and history search |
+| the same RTX 3090 | image service ([API](docs/image-service.md)) | FLUX.2-klein-4B | image generation and edits |
+
+On this setup one request reads about 2,700 tokens/s and writes about 78 tokens/s, and a
+1024×1024 image takes about 3 s. kisslake uses 3 of llama-server's 4 slots (`slots = 3`), which
+leaves one for other clients.
+
 ## Contents
 
-[Models](#models) · [Usage](#usage) · [Keys](#keys) · [Configuration](#configuration) ·
+[Requirements](#requirements) · [Models](#models) · [Usage](#usage) · [Keys](#keys) · [Configuration](#configuration) ·
 [Skills](#skills) · [Safeguard](#safeguard) · [Background jobs](#background-jobs) ·
 [Subagents](#subagents) · [Memory across sessions](#memory-across-sessions) ·
 [Compaction](#compaction) · [MCP servers](#mcp-servers) · [Vision and images](#vision-and-images) ·
@@ -195,8 +235,8 @@ server, and a changed tool definition is shown for approval again.
 
 ## Vision and images
 
-With a vision model (llama-server with `--mmproj`), the agent can `read` images, and you can attach
-them with `@path`, drag and drop or Alt+V. `kisslake gen image` generates and edits images on a
+With a vision model (`vision = true` in the registry; on llama-server, `--mmproj`), the agent can
+`read` images, and you can attach them with `@path`, drag and drop or Alt+V. `kisslake gen image` generates and edits images on a
 local image service (FLUX.2 klein 4B by default; any server with the small
 [image service API](docs/image-service.md) works); the built-in `image-generation` skill teaches the
 agent to use it and to check the result.
