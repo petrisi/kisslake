@@ -38,7 +38,7 @@ struct ToolView {
     arguments: String,
     output: String,
     diff: Option<String>,
-    /// Image files produced or viewed by this call (shown inline).
+    /// Images produced or viewed by this call (shown inline), as image-cache keys: see `image_key`.
     images: Vec<String>,
     status: ToolStatus,
 }
@@ -64,6 +64,16 @@ fn extract_images(name: &str, arguments: &str, output: &str) -> Vec<String> {
     }
     v.dedup();
     v
+}
+
+/// Cache key for an image as one tool call saw it. A file read again after it changed is a new
+/// picture, so the key includes the call id; `image_path` gives the file back.
+fn image_key(path: &str, call_id: &str) -> String {
+    format!("{path}\u{1f}{call_id}")
+}
+
+fn image_path(key: &str) -> &str {
+    key.split('\u{1f}').next().unwrap_or(key)
 }
 
 #[derive(PartialEq)]
@@ -306,7 +316,11 @@ impl App {
                     t.status = if is_error { ToolStatus::Failed } else { ToolStatus::Ok };
                     t.output = if t.name == "agent" { format!("{}\n── report ──\n{output}", t.output.trim_end()) } else { output };
                     t.diff = diff;
-                    t.images = extract_images(&t.name, &t.arguments, &t.output);
+                    let paths = extract_images(&t.name, &t.arguments, &t.output);
+                    let keys = self.snapshot_images(&call_id, paths);
+                    if let Some(t) = self.tools.get_mut(&call_id) {
+                        t.images = keys;
+                    }
                 }
                 if has_diff && !self.side_user_closed {
                     self.side_visible = true;
@@ -437,7 +451,7 @@ impl App {
                 }
                 Entry::ToolResult { call_id, output, is_error, diff, .. } => {
                     if let Some(t) = self.tools.get_mut(&call_id) {
-                        t.images = extract_images(&t.name, &t.arguments, &output);
+                        t.images = extract_images(&t.name, &t.arguments, &output).iter().map(|p| image_key(p, &call_id)).collect();
                         t.output = output;
                         t.diff = diff;
                         t.status = if is_error { ToolStatus::Failed } else { ToolStatus::Ok };
@@ -1120,7 +1134,7 @@ impl App {
                     push(&mut lines, &mut owner, header, Some(id.clone()));
                     if self.picker.is_some() {
                         for img in t.images.iter().take(2) {
-                            push(&mut lines, &mut owner, Line::styled(format!("  🖼 {img}"), Style::default().fg(DIM)), Some(id.clone()));
+                            push(&mut lines, &mut owner, Line::styled(format!("  🖼 {}", image_path(img)), Style::default().fg(DIM)), Some(id.clone()));
                             slots.push((lines.len(), img.clone()));
                             for _ in 0..IMG_ROWS {
                                 push(&mut lines, &mut owner, Line::raw(""), Some(id.clone()));
@@ -1294,9 +1308,25 @@ impl App {
         Some(h.finish())
     }
 
+    /// Load a finished call's images now, so its view keeps the picture as the call saw it even if
+    /// the file changes later. Returns the cache keys.
+    fn snapshot_images(&mut self, call_id: &str, paths: Vec<String>) -> Vec<String> {
+        paths
+            .into_iter()
+            .map(|p| {
+                let key = image_key(&p, call_id);
+                if let Some(picker) = &self.picker {
+                    let proto = image::open(&p).ok().map(|img| picker.new_resize_protocol(img));
+                    self.img_cache.insert(key.clone(), proto);
+                }
+                key
+            })
+            .collect()
+    }
+
     fn draw_image(&mut self, f: &mut Frame, r: Rect, path: &str) {
         let Some(picker) = &self.picker else { return };
-        let entry = self.img_cache.entry(path.to_string()).or_insert_with(|| image::open(path).ok().map(|img| picker.new_resize_protocol(img)));
+        let entry = self.img_cache.entry(path.to_string()).or_insert_with(|| image::open(image_path(path)).ok().map(|img| picker.new_resize_protocol(img)));
         match entry {
             Some(proto) => f.render_stateful_widget(ratatui_image::StatefulImage::default(), r, proto),
             None => f.render_widget(Paragraph::new(Span::styled("(cannot display image)", Style::default().fg(ERR))), r),
@@ -1868,6 +1898,30 @@ mod tests {
         let buf = term.backend().buffer();
         let red = (0..buf.area.height).flat_map(|y| (0..buf.area.width).map(move |x| (x, y))).any(|(x, y)| matches!(buf[(x, y)].fg, Color::Rgb(r, g, _) if r > 180 && g < 80));
         assert!(red, "expected red image cells");
+        let _ = std::fs::remove_file(img);
+    }
+
+    #[test]
+    fn a_file_read_again_after_it_changed_keeps_both_pictures() {
+        let img = std::env::temp_dir().join(format!("ql-ui-reread-{}.png", std::process::id()));
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        let mut app = App::new(tx, "m".into(), "mock".into());
+        app.picker = Some(ratatui_image::picker::Picker::halfblocks());
+        let args = serde_json::json!({ "path": img.display().to_string() }).to_string();
+        for (id, rgb) in [("r1", [220, 30, 30]), ("r2", [30, 200, 30])] {
+            image::RgbImage::from_pixel(64, 64, image::Rgb(rgb)).save(&img).unwrap();
+            app.on_core(Event::ToolStarted { call_id: id.into(), name: "read".into(), arguments: args.clone() });
+            app.on_core(Event::ToolFinished { call_id: id.into(), is_error: false, output: "Image (64×64). It is attached.".into(), diff: None });
+        }
+        let mut term = Terminal::new(TestBackend::new(110, 60)).unwrap();
+        term.draw(|f| app.draw(f)).unwrap();
+        let sc = screen(&term);
+        assert!(sc.contains(&format!("🖼 {}", img.display())), "{sc}");
+        let buf = term.backend().buffer();
+        let cells: Vec<Color> = (0..buf.area.height).flat_map(|y| (0..buf.area.width).map(move |x| (x, y))).map(|(x, y)| buf[(x, y)].fg).collect();
+        let red = cells.iter().any(|c| matches!(c, Color::Rgb(r, g, _) if *r > 180 && *g < 80));
+        let green = cells.iter().any(|c| matches!(c, Color::Rgb(r, g, _) if *g > 180 && *r < 80));
+        assert!(red && green, "the first read shows the old picture, the second the new one (red {red}, green {green})");
         let _ = std::fs::remove_file(img);
     }
 
