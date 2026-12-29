@@ -47,9 +47,3 @@ expect = ["web-search"]
 [[case]]
 text = "create a picture of a red fox in a snowy forest"
 expect = ["image-generation"]
-[[case]]
-text = "turn this paragraph into spoken audio"
-expect = ["speech-audio"]
-[[case]]
-text = "check my qwencloud subscription usage"
-expect = ["qwencloud-account"]

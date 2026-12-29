@@ -25,18 +25,6 @@ text = "describe this picture @https://example.org/avatar.png"
 [[case]]
 text = "test background job by starting few long running tasks (sleep 10 etc is fine)"
 [[case]]
-text = "load qwencloud-account and summarize what it entails"
-expect = ["qwencloud-account"]
-[[case]]
-text = "check if the qwencloud CLI is installed, if not, install it."
-expect = ["qwencloud-account"]
-[[case]]
-text = "yes check, if not, give me command I need to execute to start the sign in process"
-[[case]]
-text = "completed, pull my account status and summarize"
-expect = ["qwencloud-account"]
-optional = true
-[[case]]
 text = "load skill for screen capturing, test it, review it. is it missing something? is it clear? is it understandable?"
 expect = ["screen-capture"]
 [[case]]
@@ -164,12 +152,6 @@ expect = ["web-search"]
 [[case]]
 text = "generate an illustration of a lighthouse at night"
 expect = ["image-generation"]
-[[case]]
-text = "read this text aloud as an mp3"
-expect = ["speech-audio"]
-[[case]]
-text = "how many credits are left on my token plan"
-expect = ["qwencloud-account"]
 [[case]]
 text = "record a short screen video of the bug for the issue"
 expect = ["screen-capture"]

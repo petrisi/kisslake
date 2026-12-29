@@ -112,7 +112,7 @@ to keyword search (BM25); without the image service, `kisslake gen image` is una
 llama-server serves whatever model it loaded, so another model there works as is; give it its
 own registry entry when its reasoning switches or context size differ.
 
-To add a model, put it to `<config dir>/models.toml` (same schema; entries merge by `id`)
+To add a model, put it in `<config dir>/models.toml` (same schema; entries merge by `id`)
 and pick it with `-m` or `model = ` in `config.toml`. A registry entry records what the model
 needs: context size, reasoning switches and efforts, vision. `kisslake doctor --probe` tests
 streaming, reasoning, tool calls and efforts for each model. For Ollama, use a model with its

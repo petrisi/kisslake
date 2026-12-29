@@ -1,6 +1,6 @@
 ---
 name: text-to-speech
-description: "Turn text into spoken audio with QwenCloud TTS through the kisslake CLI; choose voices, format and speed."
+description: "Turn text into spoken audio with a local TTS engine (Piper); choose voices, format and speed."
 metadata:
   tags: tts, speech, audio, voice
 ---
@@ -8,8 +8,8 @@ metadata:
 # Text to speech
 
 ## Speak
-`kisslake tts "Build finished" --play`
+`echo "Build finished" | piper --model en_US-lessac-medium.onnx --output-raw | aplay -r 22050 -f S16_LE`
 ## Save
-`kisslake tts --file notes.txt --out notes.mp3 --voice longanhuan_v3.6`
+`piper --model en_US-lessac-medium.onnx --output_file notes.wav < notes.txt`, then `ffmpeg -i notes.wav notes.mp3`
 ## Options
-Formats mp3, wav, pcm; sample rates up to 48 kHz.
+Voices are model files; `--length_scale` changes speed.
